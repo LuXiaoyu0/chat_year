@@ -1,0 +1,112 @@
+{
+  "account_id": "demo_account",
+  "conversation": {
+    "id": "wxid_demo_friend",
+    "display_name": "小林",
+    "kind": 1,
+    "last_activity_unix_ms": 1767196320000
+  },
+  "messages": [
+    {
+      "id": "d1",
+      "sent_at_unix_ms": 1735780800000,
+      "direction": 2,
+      "sender_name": "我",
+      "category": "text",
+      "kind": "text",
+      "text": "新年快乐",
+      "display_text": "新年快乐"
+    },
+    {
+      "id": "d2",
+      "sent_at_unix_ms": 1735780860000,
+      "direction": 1,
+      "sender_name": "小林",
+      "category": "text",
+      "kind": "text",
+      "text": "新年快乐呀",
+      "display_text": "新年快乐呀"
+    },
+    {
+      "id": "d3",
+      "sent_at_unix_ms": 1741961400000,
+      "direction": 2,
+      "sender_name": "我",
+      "category": "text",
+      "kind": "text",
+      "text": "论文实验终于跑通了",
+      "display_text": "论文实验终于跑通了"
+    },
+    {
+      "id": "d4",
+      "sent_at_unix_ms": 1741961520000,
+      "direction": 1,
+      "sender_name": "小林",
+      "category": "text",
+      "kind": "text",
+      "text": "太厉害了，必须庆祝",
+      "display_text": "太厉害了，必须庆祝"
+    },
+    {
+      "id": "d5",
+      "sent_at_unix_ms": 1748763000000,
+      "direction": 2,
+      "sender_name": "我",
+      "category": "text",
+      "kind": "text",
+      "text": "周末去看展吗",
+      "display_text": "周末去看展吗"
+    },
+    {
+      "id": "d6",
+      "sent_at_unix_ms": 1748763120000,
+      "direction": 1,
+      "sender_name": "小林",
+      "category": "text",
+      "kind": "text",
+      "text": "好呀好呀",
+      "display_text": "好呀好呀"
+    },
+    {
+      "id": "d7",
+      "sent_at_unix_ms": 1757461500000,
+      "direction": 1,
+      "sender_name": "小林",
+      "category": "text",
+      "kind": "text",
+      "text": "教师节快乐",
+      "display_text": "教师节快乐"
+    },
+    {
+      "id": "d8",
+      "sent_at_unix_ms": 1767196200000,
+      "direction": 2,
+      "sender_name": "我",
+      "category": "text",
+      "kind": "text",
+      "text": "明年继续加油",
+      "display_text": "明年继续加油"
+    },
+    {
+      "id": "d9",
+      "sent_at_unix_ms": 1767196320000,
+      "direction": 1,
+      "sender_name": "小林",
+      "category": "text",
+      "kind": "text",
+      "text": "一定会的",
+      "display_text": "一定会的"
+    },
+    {
+      "id": "d10",
+      "sent_at_unix_ms": 1735646400000,
+      "direction": 1,
+      "sender_name": "小林",
+      "category": "text",
+      "kind": "text",
+      "text": "去年也要开心",
+      "display_text": "去年也要开心"
+    }
+  ],
+  "version": "2"
+}

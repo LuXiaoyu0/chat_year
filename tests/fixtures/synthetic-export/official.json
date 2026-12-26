@@ -1,0 +1,32 @@
+{
+  "account_id": "demo_account",
+  "conversation": {
+    "id": "gh_demo",
+    "display_name": "校园通知",
+    "kind": 3,
+    "last_activity_unix_ms": 1764547200000
+  },
+  "messages": [
+    {
+      "id": "o1",
+      "sent_at_unix_ms": 1740355200000,
+      "direction": 1,
+      "sender_name": "小林",
+      "category": "link",
+      "kind": "text",
+      "text": "新学期课程安排已发布",
+      "display_text": "新学期课程安排已发布"
+    },
+    {
+      "id": "o2",
+      "sent_at_unix_ms": 1764547200000,
+      "direction": 1,
+      "sender_name": "小林",
+      "category": "link",
+      "kind": "text",
+      "text": "图书馆开放时间调整",
+      "display_text": "图书馆开放时间调整"
+    }
+  ],
+  "version": "2"
+}

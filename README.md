@@ -1,0 +1,213 @@
+# 聊天年度报告
+
+把本机微信里的这一年，变成可分享的年度报告和海报。
+
+网页本身不直接读取微信数据库。用户先运行一个 Windows 本地读取器，只读微信 4.x 官方数据库并在电脑上完成统计；随后把不含消息正文的 `native-report.json` 导入静态网页即可。
+
+```text
+微信官方数据库 → 本地读取器 → 统计 JSON → 公网静态网页 → 年度报告 / 海报
+```
+
+## 为什么需要本地读取器
+
+浏览器没有权限读取微信安装目录里的 SQLCipher 数据库，也不能跨进程拿到解密密钥。所谓“纯网页直接读取微信”在正常浏览器安全模型下做不到。
+
+因此这里采用两段式方案：
+
+1. 本地读取器负责读数据库、解密、统计，并立即清理临时文件。
+2. 公网网页只接收聚合结果，负责可视化、年度故事和海报导出。
+
+这样既能读取微信原生文件，又不需要把数据库或真实聊天正文上传到服务器。
+
+## 功能
+
+- 直接支持 Windows 微信 4.x 原生数据库
+- 自动识别微信数据目录和最近活跃账号
+- 统计消息总数、收发数、活跃天数、会话数、单聊好友数
+- 生成星期 × 小时热力图、消息类型、好友排行和年度关键词
+- 生成峰值日、最长连续聊天、文字字数、群聊消息和月度好友
+- 导入一份或多份 `native-report.json`
+- 支持多账号、多年份
+- 生成 1080 × 1440 PNG 分享海报
+- 生成无需后端的报告分享链接
+- 保留对旧 WeFlow-Lite JSON 的兼容导入
+- 静态部署，不需要后端、数据库或登录系统
+
+## 本地运行网页
+
+需要 Node.js 24+。
+
+```bash
+npm install
+npm run dev
+```
+
+生产构建：
+
+```bash
+npm run build
+npm run preview
+```
+
+`dist/` 是最终静态产物。不能直接双击 `dist/index.html`，请通过 HTTP 静态服务器打开。
+
+## 运行本地读取器
+
+源码位于 `native-reader/`。用户下载的压缩包已经放在：
+
+```text
+public/downloads/chat-yearbook-reader.zip
+```
+
+校验值：`public/downloads/chat-yearbook-reader.zip.sha256`
+
+本地源码运行示例：
+
+```powershell
+node native-reader/reader.mjs `
+  --db-dir "D:\下载\xwechat_files\<账号目录>\db_storage" `
+  --year 2025 `
+  --output "$env:TEMP\native-report.json"
+```
+
+完整说明见 [`native-reader/README.md`](native-reader/README.md)。
+
+## 更新读取器压缩包
+
+修改 `native-reader/reader.mjs`、`sqlcipher.js` 或启动脚本后，重新打包：
+
+```powershell
+New-Item -ItemType Directory -Force public\downloads | Out-Null
+Compress-Archive -Force `
+  -LiteralPath native-reader\reader.mjs, `
+    native-reader\sender-identity.mjs, `
+    native-reader\sqlcipher.js, `
+    native-reader\wxkey.py, `
+    native-reader\LICENSE, `
+    native-reader\README.md, `
+    native-reader\THIRD_PARTY_NOTICES.md, `
+    native-reader\start-reader.bat `
+  -DestinationPath public\downloads\chat-yearbook-reader.zip
+```
+
+压缩包只能包含上述源码和说明，不能包含数据库、密钥、临时报告或用户数据。
+
+## 部署到公网
+
+项目是纯静态 Vite 应用，可部署到 Vercel、Cloudflare Pages、GitHub Pages 或任意 HTTPS 静态服务器。
+
+### Vercel
+
+1. 把项目推到 GitHub、GitLab 或 Bitbucket。
+2. 在 Vercel 导入仓库。
+3. Framework Preset 选择 `Vite`。
+4. Build Command 填 `npm run build`，Output Directory 填 `dist`。
+5. 部署。仓库中的 `vercel.json` 已配置静态构建和安全响应头。
+
+### Cloudflare Pages
+
+- Build command：`npm run build`
+- Build output directory：`dist`
+- `public/_redirects` 会随构建进入 `dist/`
+
+### GitHub Pages
+
+项目设置 `base: './'`，支持根域名和子路径。仓库已包含 `.github/workflows/deploy-pages.yml`：
+
+1. 在仓库 Settings → Pages 中把 Source 设为 **GitHub Actions**。
+2. 推送到 `main` 或 `master`，工作流会先运行测试和构建，再发布 `dist/`。
+3. 也可以手动运行 `Deploy Chat Yearbook` 工作流。
+
+手动上传文件的步骤见 [`docs/GITHUB_UPLOAD.md`](docs/GITHUB_UPLOAD.md)。
+
+## 支持范围
+
+- Windows 微信 4.x
+- Node.js 24+
+- Python 3.8+
+- 微信必须登录并保持运行
+- 当前实测环境：微信 4.2.0.53
+
+微信更新可能改变数据库结构或内存中的密钥布局。读取器不会猜测统计结果；无法通过数据库 HMAC 校验时会停止并报错。
+
+## 隐私边界
+
+- 微信数据库只在访问者电脑上读取。
+- 网页没有上传接口、云同步、登录系统或第三方统计脚本。
+- 默认报告不含消息正文，但包含好友昵称和关键词；可使用 `--anonymize` 隐藏好友信息。
+- 分享链接把报告数据放在 URL fragment 中，不经过服务器；链接仍可能包含昵称和关键词，分享前请先确认或使用匿名报告。
+- 静态托管平台只能看到普通网页请求，不会收到数据库或统计报告。
+
+## Native report format
+
+```json
+{
+  "format": "chat-yearbook-native-v2",
+  "account_id": "16-char-hash",
+  "account_label": "我的微信",
+  "generated_at": "2026-12-08T00:00:00.000Z",
+  "data_quality": {
+    "self_identity_resolved": true,
+    "failed_message_dbs": []
+  },
+  "reports": [
+    {
+      "year": 2025,
+      "totalMessages": 120,
+      "sentMessages": 45,
+      "receivedMessages": 75,
+      "unknownDirectionMessages": 0,
+      "senderResolutionCounts": {
+        "resolved": 120
+      },
+      "peakDay": {
+        "date": "2025-03-08",
+        "count": 42
+      },
+      "longestStreak": 12,
+      "sentCharacters": 1234,
+      "receivedCharacters": 5678,
+      "groupMessages": 20,
+      "monthlyTopFriends": [
+        {
+          "month": 1,
+          "id": "friend-1",
+          "name": "小林",
+          "count": 50
+        }
+      ],
+      "activeDays": 32,
+      "activeConversations": 7,
+      "directFriendCount": 3,
+      "heatmap": [[0]],
+      "typeCounts": [],
+      "topFriends": [],
+      "keywords": []
+    }
+  ]
+}
+```
+
+`heatmap` 必须是 `7 × 24` 数组。`data_quality` 和 `senderResolutionCounts` 用于标记身份映射和数据库读取质量；示例中的数字均为合成数据，仅说明格式。
+
+## 验证
+
+```bash
+npm test
+npx tsc --noEmit
+npm run build
+```
+
+测试数据均为合成数据，不包含真实聊天内容。
+
+## 不逆向 WeFlow-Lite
+
+项目不包含、复制或逆向 WeFlow-Lite 的源码、加密内核、素材和品牌。原生读取链路来自独立的 MIT 许可参考实现，详见 [`native-reader/THIRD_PARTY_NOTICES.md`](native-reader/THIRD_PARTY_NOTICES.md)。
+
+## 首版限制
+
+- 仅支持 Windows 微信 4.x
+- 暂不支持手机聊天记录、云端备份和跨设备同步
+- 不提供好友详情页、全文搜索或原始聊天浏览
+- 关键词提取结果仅供娱乐
+- 微信升级后可能需要适配密钥读取逻辑

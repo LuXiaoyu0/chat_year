@@ -1,0 +1,62 @@
+{
+  "account_id": "demo_account",
+  "conversation": {
+    "id": "123456@chatroom",
+    "display_name": "论文互助小组",
+    "kind": 2,
+    "last_activity_unix_ms": 1763644500000
+  },
+  "messages": [
+    {
+      "id": "g1",
+      "sent_at_unix_ms": 1744077900000,
+      "direction": 1,
+      "sender_name": "小林",
+      "category": "text",
+      "kind": "text",
+      "text": "今天组会几点开始",
+      "display_text": "今天组会几点开始"
+    },
+    {
+      "id": "g2",
+      "sent_at_unix_ms": 1744078080000,
+      "direction": 2,
+      "sender_name": "我",
+      "category": "text",
+      "kind": "text",
+      "text": "下午两点，会议室见",
+      "display_text": "下午两点，会议室见"
+    },
+    {
+      "id": "g3",
+      "sent_at_unix_ms": 1758201000000,
+      "direction": 1,
+      "sender_name": "小林",
+      "category": "text",
+      "kind": "text",
+      "text": "实验数据已经上传了",
+      "display_text": "实验数据已经上传了"
+    },
+    {
+      "id": "g4",
+      "sent_at_unix_ms": 1763644500000,
+      "direction": 2,
+      "sender_name": "我",
+      "category": "text",
+      "kind": "text",
+      "text": "收到，谢谢大家",
+      "display_text": "收到，谢谢大家"
+    },
+    {
+      "id": "g5",
+      "sent_at_unix_ms": 1714536000000,
+      "direction": 1,
+      "sender_name": "小林",
+      "category": "text",
+      "kind": "text",
+      "text": "劳动节快乐",
+      "display_text": "劳动节快乐"
+    }
+  ],
+  "version": "2"
+}

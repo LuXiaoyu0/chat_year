@@ -1,0 +1,16 @@
+node_modules/
+dist/
+coverage/
+*.local
+.DS_Store
+
+tests/artifacts/
+
+native-reader/.runtime/
+native-reader/output/
+native-reader/*.db
+native-reader/*.db-wal
+native-reader/*.db-shm
+native-reader/keys-*.json
+native-reader/master.key
+native-report.json

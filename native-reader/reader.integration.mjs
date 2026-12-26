@@ -1,0 +1,145 @@
+import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
+import test from 'node:test'
+
+import { finishReport, readMessageDb, readSenderMap } from './reader.mjs'
+
+test('reads sender ids from each message shard independently', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'chat-yearbook-reader-test-'))
+  const firstPath = join(dir, 'message_0.db')
+  const secondPath = join(dir, 'message_1.db')
+  const first = new DatabaseSync(firstPath)
+  const second = new DatabaseSync(secondPath)
+
+  try {
+    first.exec('CREATE TABLE Name2Id (user_name TEXT)')
+    second.exec('CREATE TABLE Name2Id (user_name TEXT)')
+    first.prepare('INSERT INTO Name2Id (rowid, user_name) VALUES (?, ?)').run(2, 'wxid_friend_a')
+    second.prepare('INSERT INTO Name2Id (rowid, user_name) VALUES (?, ?)').run(2, 'wxid_friend_b')
+
+    assert.deepEqual([...readSenderMap(first).map.entries()], [[2, 'wxid_friend_a']])
+    assert.deepEqual([...readSenderMap(second).map.entries()], [[2, 'wxid_friend_b']])
+    assert.equal(readSenderMap(first).status, 'resolved')
+  } finally {
+    first.close()
+    second.close()
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('reports missing and unsupported sender maps without guessing', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'chat-yearbook-reader-test-'))
+  const missingPath = join(dir, 'missing.db')
+  const unsupportedPath = join(dir, 'unsupported.db')
+  const missing = new DatabaseSync(missingPath)
+  const unsupported = new DatabaseSync(unsupportedPath)
+
+  try {
+    unsupported.exec('CREATE TABLE Name2Id (different_column TEXT)')
+
+    assert.deepEqual(readSenderMap(missing), {
+      map: new Map(),
+      status: 'missing_name2id',
+    })
+    assert.deepEqual(readSenderMap(unsupported), {
+      map: new Map(),
+      status: 'unsupported_name2id',
+    })
+  } finally {
+    missing.close()
+    unsupported.close()
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('counts unknown directions separately from received messages', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'chat-yearbook-reader-test-'))
+  const messageDir = join(dir, 'message')
+  mkdirSync(messageDir)
+  const dbPath = join(messageDir, 'message_0.db')
+  const db = new DatabaseSync(dbPath)
+
+  try {
+    const table = `Msg_${createHash('md5').update('wxid_friend').digest('hex')}`
+    db.exec('CREATE TABLE Name2Id (user_name TEXT)')
+    db.prepare('INSERT INTO Name2Id (rowid, user_name) VALUES (?, ?)').run(1, 'wxid_self')
+    db.prepare('INSERT INTO Name2Id (rowid, user_name) VALUES (?, ?)').run(2, 'wxid_friend')
+    db.exec(`CREATE TABLE ${table} (
+      local_id INTEGER,
+      local_type INTEGER,
+      real_sender_id INTEGER,
+      create_time INTEGER,
+      message_content TEXT
+    )`)
+    const timestamp = Math.floor(Date.UTC(2025, 0, 1, 12) / 1000)
+    db.prepare(`INSERT INTO ${table}
+      (local_id, local_type, real_sender_id, create_time, message_content)
+      VALUES (?, ?, ?, ?, ?)`).run(1, 1, 1, timestamp, '我发的')
+    db.prepare(`INSERT INTO ${table}
+      (local_id, local_type, real_sender_id, create_time, message_content)
+      VALUES (?, ?, ?, ?, ?)`).run(2, 1, 2, timestamp + 1, '对方发的')
+    db.prepare(`INSERT INTO ${table}
+      (local_id, local_type, real_sender_id, create_time, message_content)
+      VALUES (?, ?, ?, ?, ?)`).run(3, 1, 99, timestamp + 2, '身份不明')
+    db.close()
+
+    const states = new Map()
+    readMessageDb(
+      { dbDir: dir, accountId: 'wxid_self' },
+      {},
+      'message/message_0.db',
+      new Map([['wxid_friend', { display: '小林' }]]),
+      dir,
+      new Set([2025]),
+      states,
+    )
+    const state = states.get(2025)
+
+    assert.equal(state.totalMessages, 3)
+    assert.equal(state.sentMessages, 1)
+    assert.equal(state.receivedMessages, 1)
+    assert.equal(state.unknownDirectionMessages, 1)
+    assert.deepEqual(state.senderResolutionCounts, {
+      resolved: 2,
+      unmapped_sender_id: 1,
+    })
+    assert.equal(state.sentCharacters, 3)
+    assert.equal(state.receivedCharacters, 4)
+    assert.equal(state.groupMessages, 0)
+    assert.deepEqual([...state.dailyCounts.entries()], [['2025-1-1', 3]])
+    assert.deepEqual([...state.monthlyFriendMap.get(1).values()][0], {
+      id: createHash('sha256').update('wxid_friend').digest('hex').slice(0, 16),
+      name: '小林',
+      count: 3,
+    })
+    assert.deepEqual([...state.friendMap.values()][0], {
+      id: createHash('sha256').update('wxid_friend').digest('hex').slice(0, 16),
+      name: '小林',
+      count: 3,
+      sent: 1,
+      received: 1,
+    })
+
+    const report = finishReport(state, false)
+    assert.deepEqual(report.peakDay, { date: '2025-1-1', count: 3 })
+    assert.equal(report.longestStreak, 1)
+    assert.equal(report.sentCharacters, 3)
+    assert.equal(report.receivedCharacters, 4)
+    assert.deepEqual(report.monthlyTopFriends, [{
+      month: 1,
+      id: createHash('sha256').update('wxid_friend').digest('hex').slice(0, 16),
+      name: '小林',
+      count: 3,
+    }])
+
+    const anonymous = finishReport(state, true)
+    assert.equal(anonymous.topFriends[0].name, '好友 1')
+    assert.equal(anonymous.monthlyTopFriends[0].name, '好友 1')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
