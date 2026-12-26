@@ -28,6 +28,7 @@ describe('presentation helpers', () => {
   it('translates known message types and preserves unknown types', () => {
     expect(typeLabel('text')).toBe('文字')
     expect(typeLabel('link')).toBe('链接')
+    expect(typeLabel('app')).toBe('应用消息')
     expect(typeLabel('custom_event')).toBe('custom_event')
   })
 

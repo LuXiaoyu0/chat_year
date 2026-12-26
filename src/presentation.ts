@@ -17,6 +17,7 @@ const labels: Record<string, string> = {
   red_packet: '红包',
   transfer: '转账',
   mini_program: '小程序',
+  app: '应用消息',
 }
 
 export const typeLabel = (type: string): string =>
@@ -30,7 +31,7 @@ export const formatNumber = (value: number): string =>
 
 export const formatDataQualityNote = (report: YearReport): string | null => {
   if (report.unknownDirectionMessages <= 0) return null
-  return `有 ${formatNumber(report.unknownDirectionMessages)} 条消息无法确认发送方向，已按“未知”处理，不并入发送或接收。`
+  return `有 ${formatNumber(report.unknownDirectionMessages)} 条消息方向未知，未计入发送或接收。`
 }
 
 export const formatPeakDay = (peakDay: PeakDay | null | undefined): string => {

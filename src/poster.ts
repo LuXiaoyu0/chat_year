@@ -1,5 +1,22 @@
+import { zipSync } from 'fflate'
 import type { YearReport } from './report'
-import { formatHour, formatNumber, getHeatmapPeak } from './presentation'
+import { formatHour, formatNumber, formatPeakDay, getHeatmapPeak, typeLabel } from './presentation'
+
+export type PosterPageKind =
+  | 'cover'
+  | 'overview'
+  | 'rhythm'
+  | 'milestones'
+  | 'words'
+  | 'friends'
+  | 'monthly'
+  | 'mix'
+  | 'closing'
+
+export type PosterPage = {
+  kind: PosterPageKind
+  label: string
+}
 
 export type PosterModel = {
   year: number
@@ -14,7 +31,21 @@ export type PosterModel = {
   topKeyword: string
   story: string
   heatmap: number[][]
+  report: YearReport
+  pages: PosterPage[]
 }
+
+const POSTER_PAGES: PosterPage[] = [
+  { kind: 'cover', label: '年度封面' },
+  { kind: 'overview', label: '全年总览' },
+  { kind: 'rhythm', label: '聊天节奏' },
+  { kind: 'milestones', label: '高光时刻' },
+  { kind: 'words', label: '文字与关键词' },
+  { kind: 'friends', label: '年度好友' },
+  { kind: 'monthly', label: '十二个月' },
+  { kind: 'mix', label: '消息构成' },
+  { kind: 'closing', label: '年度收尾' },
+]
 
 export const truncateText = (value: string, maximum: number): string => {
   const characters = [...value]
@@ -44,6 +75,8 @@ export const buildPosterModel = (
     topKeyword: truncateText(report.keywords[0]?.word ?? '暂无', 12),
     story: `你和「${truncateText(report.topFriends[0]?.name ?? '熟悉的人', 8)}」聊得最多，「${truncateText(report.keywords[0]?.word ?? '生活', 8)}」反复出现。`,
     heatmap: report.heatmap,
+    report,
+    pages: POSTER_PAGES.map((page) => ({ ...page })),
   }
 }
 
@@ -205,11 +238,12 @@ const drawPoster = (
 
   context.fillStyle = '#fffaf0'
   context.font = '700 118px "Songti SC", "STSong", serif'
-  context.fillText(formatNumber(model.totalMessages), 94, 790)
-  context.font = '700 22px "Microsoft YaHei", sans-serif'
-  const totalWidth = context.measureText(formatNumber(model.totalMessages)).width
+  const totalLabel = formatNumber(model.totalMessages)
+  context.fillText(totalLabel, 94, 790)
+  const totalWidth = context.measureText(totalLabel).width
   context.fillStyle = '#f5c84c'
-  context.fillText('条', 105 + Math.min(760, totalWidth + 150), 787)
+  context.font = '700 22px "Microsoft YaHei", sans-serif'
+  context.fillText('条', 94 + totalWidth + 12, 787)
 
   context.fillStyle = 'rgba(255, 250, 240, 0.6)'
   context.font = '16px "Microsoft YaHei", sans-serif'
@@ -269,6 +303,490 @@ const drawPoster = (
   context.textAlign = 'left'
 }
 
+const posterWeekdays = ['周一', '周二', '周三', '周四', '周五', '周六', '周日']
+const pad2 = (value: number): string => String(value).padStart(2, '0')
+
+type PosterPalette = {
+  background: string
+  ink: string
+  accent: string
+  muted: string
+  card: string
+}
+
+const drawPageChrome = (
+  context: CanvasRenderingContext2D,
+  pageIndex: number,
+  label: string,
+  title: string,
+  palette: PosterPalette,
+) => {
+  context.clearRect(0, 0, 1080, 1440)
+  context.fillStyle = palette.background
+  context.fillRect(0, 0, 1080, 1440)
+  context.save()
+  context.globalAlpha = 0.07
+  context.fillStyle = palette.ink
+  for (let x = 24; x < 1080; x += 32) {
+    for (let y = 24; y < 1440; y += 32) context.fillRect(x, y, 1.5, 1.5)
+  }
+  context.restore()
+
+  context.fillStyle = palette.ink
+  context.font = '700 18px "Songti SC", "STSong", serif'
+  context.fillText('聊天年度报告', 64, 72)
+  context.font = '12px "Cascadia Mono", Consolas, monospace'
+  context.fillStyle = palette.muted
+  context.fillText(`CHAT YEARBOOK / ${label}`, 64, 100)
+  context.textAlign = 'right'
+  context.fillText(`${pad2(pageIndex + 1)} / 09`, 1016, 76)
+  context.textAlign = 'left'
+
+  context.fillStyle = palette.ink
+  context.font = '700 58px "Songti SC", "STSong", serif'
+  drawWrappedText(context, title, 64, 190, 952, 66, 2)
+
+  context.strokeStyle = palette.muted
+  context.globalAlpha = 0.35
+  context.lineWidth = 1
+  context.beginPath()
+  context.moveTo(64, 1352)
+  context.lineTo(1016, 1352)
+  context.stroke()
+  context.globalAlpha = 1
+  context.fillStyle = palette.muted
+  context.font = '11px "Cascadia Mono", Consolas, monospace'
+  context.fillText('LOCAL PROCESSING / YOUR DATA STAYS YOURS', 64, 1387)
+  context.textAlign = 'right'
+  context.fillText('CHAT YEARBOOK', 1016, 1387)
+  context.textAlign = 'left'
+}
+
+const drawStatCard = (
+  context: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  label: string,
+  value: string,
+  palette: PosterPalette,
+  emphasis = false,
+) => {
+  roundedRect(
+    context,
+    x,
+    y,
+    width,
+    height,
+    24,
+    emphasis ? palette.accent : palette.card,
+    palette.ink,
+  )
+  context.fillStyle = palette.ink
+  context.font = '700 13px "Cascadia Mono", Consolas, monospace'
+  context.fillText(label, x + 24, y + 42)
+  context.font = '700 38px "Songti SC", "STSong", serif'
+  drawWrappedText(context, value, x + 24, y + height - 38, width - 48, 42, 2)
+}
+
+const drawOverviewPage = (
+  context: CanvasRenderingContext2D,
+  model: PosterModel,
+  palette: PosterPalette,
+) => {
+  drawPageChrome(
+    context,
+    1,
+    '全年总览',
+    '这一年，你在微信里留下了多少痕迹？',
+    palette,
+  )
+  roundedRect(context, 64, 300, 952, 250, 28, '#171612')
+  context.fillStyle = '#f5c84c'
+  context.font = '700 14px "Cascadia Mono", Consolas, monospace'
+  context.fillText('TOTAL MESSAGES / 全年消息', 100, 347)
+  context.fillStyle = '#fffaf0'
+  context.font = '700 138px "Songti SC", "STSong", serif'
+  context.fillText(formatNumber(model.totalMessages), 94, 506)
+  context.fillStyle = '#f5c84c'
+  context.font = '700 20px "Microsoft YaHei", sans-serif'
+  context.fillText('条', 100, 420)
+
+  const cardWidth = 226
+  const gap = 16
+  const y = 610
+  drawStatCard(context, 64, y, cardWidth, 230, 'SENT / 发出', formatNumber(model.sentMessages), palette, true)
+  drawStatCard(context, 64 + (cardWidth + gap), y, cardWidth, 230, 'RECEIVED / 接收', formatNumber(model.receivedMessages), palette)
+  drawStatCard(context, 64 + (cardWidth + gap) * 2, y, cardWidth, 230, 'ACTIVE DAYS / 活跃', formatNumber(model.activeDays), palette)
+  drawStatCard(context, 64 + (cardWidth + gap) * 3, y, cardWidth, 230, 'FRIENDS / 好友', formatNumber(model.directFriendCount), palette)
+
+  context.fillStyle = palette.muted
+  context.font = '18px "Microsoft YaHei", sans-serif'
+  context.fillText(
+    `共 ${formatNumber(model.report.activeConversations)} 个活跃会话  ·  ${formatNumber(model.report.unknownDirectionMessages)} 条方向未知`,
+    64,
+    920,
+  )
+  context.fillStyle = palette.ink
+  context.font = '700 34px "Songti SC", "STSong", serif'
+  context.fillText('每个数字，都是这一年真实发生过的对话。', 64, 1030)
+}
+
+const drawRhythmPage = (
+  context: CanvasRenderingContext2D,
+  model: PosterModel,
+  palette: PosterPalette,
+) => {
+  drawPageChrome(
+    context,
+    2,
+    '聊天节奏',
+    '你的聊天，什么时候最热闹？',
+    palette,
+  )
+  const peak = getHeatmapPeak(model.heatmap)
+  roundedRect(context, 64, 300, 952, 128, 24, '#f5c84c')
+  context.fillStyle = '#171612'
+  context.font = '700 13px "Cascadia Mono", Consolas, monospace'
+  context.fillText('PEAK TIME / 年度高峰', 96, 346)
+  context.font = '700 44px "Songti SC", "STSong", serif'
+  context.fillText(
+    peak.count > 0 ? `${posterWeekdays[peak.weekday]} ${formatHour(peak.hour)}` : '暂无',
+    96,
+    400,
+  )
+  context.textAlign = 'right'
+  context.font = '700 20px "Microsoft YaHei", sans-serif'
+  context.fillText(`${formatNumber(peak.count)} 条消息`, 984, 400)
+  context.textAlign = 'left'
+
+  const cell = 23
+  const cellGap = 6
+  const startX = 116
+  const startY = 520
+  const maximum = Math.max(1, ...model.heatmap.flat())
+  model.heatmap.forEach((row, weekday) => {
+    context.fillStyle = palette.muted
+    context.font = '14px "Microsoft YaHei", sans-serif'
+    context.fillText(posterWeekdays[weekday], 64, startY + weekday * (cell + cellGap) + 17)
+    row.forEach((count, hour) => {
+      const intensity = count === 0 ? 0.08 : 0.2 + (count / maximum) * 0.8
+      context.fillStyle = `rgba(245, 200, 76, ${intensity})`
+      context.fillRect(
+        startX + hour * (cell + cellGap),
+        startY + weekday * (cell + cellGap),
+        cell,
+        cell,
+      )
+    })
+  })
+  context.fillStyle = palette.muted
+  context.font = '15px "Microsoft YaHei", sans-serif'
+  context.fillText('00:00', startX, 830)
+  context.fillText('12:00', startX + 12 * (cell + cellGap), 830)
+  context.textAlign = 'right'
+  context.fillText('23:00', 1016, 830)
+  context.textAlign = 'left'
+  context.fillStyle = palette.ink
+  context.font = '700 34px "Songti SC", "STSong", serif'
+  context.fillText('颜色越亮，说明那个时刻的你，越想说话。', 64, 1010)
+}
+
+const drawMilestonesPage = (
+  context: CanvasRenderingContext2D,
+  model: PosterModel,
+  palette: PosterPalette,
+) => {
+  drawPageChrome(
+    context,
+    3,
+    '高光时刻',
+    '这一年，最难忘的是哪几天？',
+    palette,
+  )
+  const cards = [
+    ['最热闹的一天', formatPeakDay(model.report.peakDay)],
+    ['最长连续聊天', `${formatNumber(model.report.longestStreak ?? 0)} 天`],
+    ['活跃天数', `${formatNumber(model.activeDays)} 天`],
+    ['群聊消息', `${formatNumber(model.report.groupMessages ?? 0)} 条`],
+  ]
+  cards.forEach(([label, value], index) => {
+    const column = index % 2
+    const row = Math.floor(index / 2)
+    drawStatCard(
+      context,
+      64 + column * 488,
+      320 + row * 260,
+      464,
+      230,
+      label,
+      value,
+      palette,
+      index === 0,
+    )
+  })
+  context.fillStyle = palette.ink
+  context.font = '700 32px "Songti SC", "STSong", serif'
+  context.fillText('日子会被翻过去，聊天会把它留下来。', 64, 970)
+}
+
+const drawWordsPage = (
+  context: CanvasRenderingContext2D,
+  model: PosterModel,
+  palette: PosterPalette,
+) => {
+  drawPageChrome(
+    context,
+    4,
+    '文字与关键词',
+    '说过的话，原来有这么多。',
+    palette,
+  )
+  drawStatCard(
+    context,
+    64,
+    310,
+    464,
+    220,
+    '我发出的文字',
+    `${formatNumber(model.report.sentCharacters ?? 0)} 字`,
+    palette,
+    true,
+  )
+  drawStatCard(
+    context,
+    552,
+    310,
+    464,
+    220,
+    '收到的文字',
+    `${formatNumber(model.report.receivedCharacters ?? 0)} 字`,
+    palette,
+  )
+
+  context.fillStyle = palette.muted
+  context.font = '700 13px "Cascadia Mono", Consolas, monospace'
+  context.fillText('YEARLY WORDS / 年度关键词', 64, 620)
+  const keywords = model.report.keywords.slice(0, 8)
+  if (keywords.length === 0) {
+    context.fillStyle = palette.ink
+    context.font = '700 30px "Songti SC", "STSong", serif'
+    context.fillText('这一年，没有留下足够的关键词。', 64, 690)
+  } else {
+    keywords.forEach((item, index) => {
+      const column = index % 2
+      const row = Math.floor(index / 2)
+      const x = 64 + column * 488
+      const y = 660 + row * 132
+      roundedRect(context, x, y, 464, 106, 18, palette.card, palette.ink)
+      context.fillStyle = palette.ink
+      context.font = '700 28px "Songti SC", "STSong", serif'
+      context.fillText(truncateText(item.word, 13), x + 24, y + 45)
+      context.fillStyle = palette.accent
+      context.font = '700 14px "Cascadia Mono", Consolas, monospace'
+      context.fillText(`${formatNumber(item.count)} 次`, x + 24, y + 78)
+    })
+  }
+}
+
+const drawFriendsPage = (
+  context: CanvasRenderingContext2D,
+  model: PosterModel,
+  palette: PosterPalette,
+) => {
+  drawPageChrome(
+    context,
+    5,
+    '年度好友',
+    '这一年，谁最常出现在你的对话框？',
+    palette,
+  )
+  const top = model.report.topFriends[0]
+  roundedRect(context, 64, 300, 952, 230, 28, '#171612')
+  context.fillStyle = '#f5c84c'
+  context.font = '700 13px "Cascadia Mono", Consolas, monospace'
+  context.fillText('TOP FRIEND / 联系最多', 96, 344)
+  context.fillStyle = '#fffaf0'
+  context.font = '700 64px "Songti SC", "STSong", serif'
+  context.fillText(truncateText(top?.name ?? '暂无', 10), 96, 436)
+  context.fillStyle = '#f5c84c'
+  context.font = '700 24px "Microsoft YaHei", sans-serif'
+  context.fillText(top ? `${formatNumber(top.count)} 条消息` : '这一年还没有好友私聊', 96, 486)
+
+  const friends = model.report.topFriends.slice(0, 5)
+  const maximum = Math.max(1, friends[0]?.count ?? 0)
+  friends.forEach((friend, index) => {
+    const y = 610 + index * 126
+    context.fillStyle = palette.muted
+    context.font = '700 14px "Cascadia Mono", Consolas, monospace'
+    context.fillText(pad2(index + 1), 64, y + 30)
+    context.fillStyle = palette.ink
+    context.font = '700 30px "Songti SC", "STSong", serif'
+    context.fillText(truncateText(friend.name, 12), 118, y + 32)
+    context.textAlign = 'right'
+    context.font = '700 20px "Microsoft YaHei", sans-serif'
+    context.fillText(`${formatNumber(friend.count)} 条`, 1016, y + 32)
+    context.textAlign = 'left'
+    roundedRect(context, 118, y + 50, 898, 22, 11, palette.card, palette.ink)
+    roundedRect(
+      context,
+      118,
+      y + 50,
+      Math.max(24, 898 * (friend.count / maximum)),
+      22,
+      11,
+      index === 0 ? palette.accent : palette.ink,
+    )
+  })
+}
+
+const drawMonthlyPage = (
+  context: CanvasRenderingContext2D,
+  model: PosterModel,
+  palette: PosterPalette,
+) => {
+  drawPageChrome(
+    context,
+    6,
+    '十二个月',
+    '十二个月，十二个常聊的人。',
+    palette,
+  )
+  const monthly = model.report.monthlyTopFriends ?? []
+  for (let month = 1; month <= 12; month += 1) {
+    const index = month - 1
+    const column = index % 3
+    const row = Math.floor(index / 3)
+    const x = 64 + column * 316
+    const y = 330 + row * 190
+    const winner = monthly.find((item) => item.month === month)
+    roundedRect(context, x, y, 300, 164, 20, palette.card, palette.ink)
+    context.fillStyle = palette.muted
+    context.font = '700 13px "Cascadia Mono", Consolas, monospace'
+    context.fillText(`${pad2(month)} 月`, x + 22, y + 36)
+    context.fillStyle = palette.ink
+    context.font = '700 26px "Songti SC", "STSong", serif'
+    context.fillText(winner ? truncateText(winner.name, 8) : '—', x + 22, y + 98)
+    if (winner) {
+      context.fillStyle = palette.accent
+      context.font = '700 14px "Cascadia Mono", Consolas, monospace'
+      context.fillText(`${formatNumber(winner.count)} 条`, x + 22, y + 132)
+    }
+  }
+}
+
+const drawMixPage = (
+  context: CanvasRenderingContext2D,
+  model: PosterModel,
+  palette: PosterPalette,
+) => {
+  drawPageChrome(
+    context,
+    7,
+    '消息构成',
+    '聊天不只有文字，还有表情、图片和语音。',
+    palette,
+  )
+  const types = model.report.typeCounts.slice(0, 6)
+  const maximum = Math.max(1, types[0]?.count ?? 0)
+  types.forEach((item, index) => {
+    const y = 390 + index * 116
+    context.fillStyle = palette.ink
+    context.font = '700 26px "Songti SC", "STSong", serif'
+    context.fillText(typeLabel(item.type), 64, y + 28)
+    context.textAlign = 'right'
+    context.font = '700 17px "Cascadia Mono", Consolas, monospace'
+    context.fillText(formatNumber(item.count), 1016, y + 28)
+    context.textAlign = 'left'
+    roundedRect(context, 240, y + 4, 760, 24, 12, palette.card, palette.ink)
+    roundedRect(
+      context,
+      240,
+      y + 4,
+      Math.max(26, 760 * (item.count / maximum)),
+      24,
+      12,
+      index === 0 ? palette.accent : palette.ink,
+    )
+  })
+  roundedRect(context, 64, 1140, 952, 116, 24, '#127d73')
+  context.fillStyle = '#fffaf0'
+  context.font = '700 28px "Songti SC", "STSong", serif'
+  context.fillText(
+    `其中群聊消息 ${formatNumber(model.report.groupMessages ?? 0)} 条`,
+    96,
+    1210,
+  )
+}
+
+const drawClosingPage = (
+  context: CanvasRenderingContext2D,
+  model: PosterModel,
+  palette: PosterPalette,
+) => {
+  drawPageChrome(
+    context,
+    8,
+    '年度收尾',
+    '这一年，被好好记住了。',
+    palette,
+  )
+  const topFriend = model.report.topFriends[0]
+  const keyword = model.report.keywords[0]
+  roundedRect(context, 64, 330, 952, 200, 26, '#fffaf0')
+  context.fillStyle = '#171612'
+  context.font = '700 13px "Cascadia Mono", Consolas, monospace'
+  context.fillText('年度搭子', 96, 375)
+  context.font = '700 46px "Songti SC", "STSong", serif'
+  context.fillText(truncateText(topFriend?.name ?? '暂无', 12), 96, 454)
+  context.fillStyle = '#127d73'
+  context.font = '700 28px "Songti SC", "STSong", serif'
+  context.fillText(keyword ? `年度关键词：${truncateText(keyword.word, 12)}` : '年度关键词：暂无', 96, 495)
+
+  context.fillStyle = palette.ink
+  context.font = '700 42px "Songti SC", "STSong", serif'
+  context.fillText('聊天会沉底，但这一年不会。', 64, 720)
+  context.fillStyle = palette.muted
+  context.font = '20px "Microsoft YaHei", sans-serif'
+  context.fillText('你的聊天，只属于你。', 64, 780)
+  context.font = '700 68px "Cascadia Mono", Consolas, monospace'
+  context.fillStyle = palette.accent
+  context.fillText(String(model.year), 64, 1000)
+}
+
+const drawPosterPage = (
+  context: CanvasRenderingContext2D,
+  model: PosterModel,
+  page: PosterPage,
+  pageIndex: number,
+) => {
+  const palettes: Record<PosterPageKind, PosterPalette> = {
+    cover: { background: '#f4efe5', ink: '#171612', accent: '#ff6b35', muted: '#726b60', card: '#fffaf0' },
+    overview: { background: '#f4efe5', ink: '#171612', accent: '#ff6b35', muted: '#726b60', card: '#fffaf0' },
+    rhythm: { background: '#163832', ink: '#fffaf0', accent: '#ff6b35', muted: '#9fb0da', card: '#254c46' },
+    milestones: { background: '#f5c84c', ink: '#171612', accent: '#ff6b35', muted: '#5b554d', card: '#fffaf0' },
+    words: { background: '#fffaf0', ink: '#171612', accent: '#127d73', muted: '#726b60', card: '#f4efe5' },
+    friends: { background: '#f5c84c', ink: '#171612', accent: '#ff6b35', muted: '#5b554d', card: '#fffaf0' },
+    monthly: { background: '#f4efe5', ink: '#171612', accent: '#127d73', muted: '#726b60', card: '#fffaf0' },
+    mix: { background: '#163832', ink: '#fffaf0', accent: '#f5c84c', muted: '#9fb0da', card: '#254c46' },
+    closing: { background: '#171612', ink: '#fffaf0', accent: '#f5c84c', muted: '#a59e93', card: '#fffaf0' },
+  }
+  const palette = palettes[page.kind]
+  if (page.kind === 'cover') {
+    drawPoster(context, model)
+    return
+  }
+  if (page.kind === 'overview') drawOverviewPage(context, model, palette)
+  else if (page.kind === 'rhythm') drawRhythmPage(context, model, palette)
+  else if (page.kind === 'milestones') drawMilestonesPage(context, model, palette)
+  else if (page.kind === 'words') drawWordsPage(context, model, palette)
+  else if (page.kind === 'friends') drawFriendsPage(context, model, palette)
+  else if (page.kind === 'monthly') drawMonthlyPage(context, model, palette)
+  else if (page.kind === 'mix') drawMixPage(context, model, palette)
+  else drawClosingPage(context, model, palette)
+}
+
 export const downloadPoster = async (model: PosterModel): Promise<void> => {
   await document.fonts?.ready
   const canvas = document.createElement('canvas')
@@ -277,18 +795,28 @@ export const downloadPoster = async (model: PosterModel): Promise<void> => {
   const context = canvas.getContext('2d')
   if (!context) throw new Error('当前浏览器不支持生成海报')
 
-  drawPoster(context, model)
-  const blob = await new Promise<Blob>((resolve, reject) => {
-    canvas.toBlob((value) => {
-      if (value) resolve(value)
-      else reject(new Error('海报生成失败，请重试'))
-    }, 'image/png')
-  })
+  const files: Record<string, Uint8Array> = {}
+  for (const [index, page] of model.pages.entries()) {
+    drawPosterPage(context, model, page, index)
+    const blob = await new Promise<Blob>((resolve, reject) => {
+      canvas.toBlob((value) => {
+        if (value) resolve(value)
+        else reject(new Error(`第 ${index + 1} 页海报生成失败，请重试`))
+      }, 'image/png')
+    })
+    files[`${pad2(index + 1)}-${page.kind}.png`] = new Uint8Array(await blob.arrayBuffer())
+  }
 
+  const archive = zipSync(files, { level: 0 })
+  const archiveBuffer = archive.buffer.slice(
+    archive.byteOffset,
+    archive.byteOffset + archive.byteLength,
+  ) as ArrayBuffer
+  const blob = new Blob([archiveBuffer], { type: 'application/zip' })
   const downloadUrl = URL.createObjectURL(blob)
   const anchor = document.createElement('a')
   anchor.href = downloadUrl
-  anchor.download = `${model.year}-聊天年度报告.png`
+  anchor.download = `${model.year}-聊天年度报告-9页.zip`
   anchor.click()
   setTimeout(() => URL.revokeObjectURL(downloadUrl), 1000)
 }

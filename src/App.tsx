@@ -20,6 +20,7 @@ import {
 import { createWorkerClient, type WorkerClient } from './worker-client'
 import { buildPosterModel, downloadPoster } from './poster'
 import { decodeReportFromUrl, encodeReportForUrl } from './share'
+import { ReportDeck } from './ReportDeck'
 
 type Stage = 'idle' | 'parsing' | 'ready' | 'analyzing' | 'report'
 
@@ -575,7 +576,7 @@ const App = () => {
       const shared = decodeReportFromUrl(encoded)
       setReport(shared)
       setStage('report')
-      setShareNotice('你正在查看分享报告。链接里的数据只存在当前地址中。')
+      setShareNotice(null)
     } catch {
       setError('分享链接无效或已损坏。')
     }
@@ -652,6 +653,7 @@ const App = () => {
       await navigator.clipboard.writeText(link)
       setError(null)
       setShareNotice('分享链接已复制。链接会包含报告里的昵称和关键词，请确认已经匿名化。')
+      window.setTimeout(() => setShareNotice(null), 4500)
     } catch {
       setError('分享链接复制失败，请检查浏览器剪贴板权限。')
     }
@@ -680,44 +682,42 @@ const App = () => {
 
   if (stage === 'report' && report) {
     return (
-      <div className="site-frame">
-        <Header onReset={reset} compact />
-        <ReportView
-          report={report}
-          story={buildReportStory(report)}
-          error={error}
-          posterBusy={posterBusy}
-          onDownloadPoster={async () => {
-            setError(null)
-            setPosterBusy(true)
-            try {
-              await downloadPoster(
-                buildPosterModel(report, account?.label ?? '微信账号'),
-              )
-            } catch (reason) {
-              setError(reason instanceof Error ? reason.message : '海报生成失败，请重试。')
-            } finally {
-              setPosterBusy(false)
-            }
-          }}
-          onShare={shareReport}
-          onReconfigure={() => {
-            if (!overview) {
-              reset()
-              return
-            }
-            setError(null)
-            setShareNotice(null)
-            clearShareHash()
-            setReport(null)
-            setStage('ready')
-            window.scrollTo({ top: 0, behavior: 'smooth' })
-          }}
-          onReset={reset}
-          shareNotice={shareNotice}
-        />
-        <SiteFooter />
-      </div>
+      <ReportDeck
+        report={report}
+        accountLabel={account?.label ?? '微信账号'}
+        story={buildReportStory(report)}
+        error={error}
+        qualityNote={formatDataQualityNote(report)}
+        posterBusy={posterBusy}
+        onDownloadPoster={async () => {
+          setError(null)
+          setPosterBusy(true)
+          try {
+            await downloadPoster(
+              buildPosterModel(report, account?.label ?? '微信账号'),
+            )
+          } catch (reason) {
+            setError(reason instanceof Error ? reason.message : '海报生成失败，请重试。')
+          } finally {
+            setPosterBusy(false)
+          }
+        }}
+        onShare={shareReport}
+        onReconfigure={() => {
+          if (!overview) {
+            reset()
+            return
+          }
+          setError(null)
+          setShareNotice(null)
+          clearShareHash()
+          setReport(null)
+          setStage('ready')
+          window.scrollTo({ top: 0, behavior: 'smooth' })
+        }}
+        onReset={reset}
+        shareNotice={shareNotice}
+      />
     )
   }
 
