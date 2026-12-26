@@ -9,6 +9,7 @@ export type PosterPageKind =
   | 'milestones'
   | 'words'
   | 'friends'
+  | 'groups'
   | 'monthly'
   | 'mix'
   | 'closing'
@@ -42,6 +43,7 @@ const POSTER_PAGES: PosterPage[] = [
   { kind: 'milestones', label: '高光时刻' },
   { kind: 'words', label: '文字与关键词' },
   { kind: 'friends', label: '年度好友' },
+  { kind: 'groups', label: '群聊温度' },
   { kind: 'monthly', label: '十二个月' },
   { kind: 'mix', label: '消息构成' },
   { kind: 'closing', label: '年度收尾' },
@@ -339,7 +341,11 @@ const drawPageChrome = (
   context.fillStyle = palette.muted
   context.fillText(`CHAT YEARBOOK / ${label}`, 64, 100)
   context.textAlign = 'right'
-  context.fillText(`${pad2(pageIndex + 1)} / 09`, 1016, 76)
+  context.fillText(
+    `${pad2(pageIndex + 1)} / ${pad2(POSTER_PAGES.length)}`,
+    1016,
+    76,
+  )
   context.textAlign = 'left'
 
   context.fillStyle = palette.ink
@@ -641,7 +647,7 @@ const drawFriendsPage = (
   })
 }
 
-const drawMonthlyPage = (
+const drawGroupsPage = (
   context: CanvasRenderingContext2D,
   model: PosterModel,
   palette: PosterPalette,
@@ -649,6 +655,74 @@ const drawMonthlyPage = (
   drawPageChrome(
     context,
     6,
+    '群聊温度',
+    '群聊，是另一片热闹。',
+    palette,
+  )
+  const cards = [
+    ['群聊消息', formatNumber(model.report.groupMessages ?? 0)],
+    ['活跃群聊', formatNumber(model.report.groupActiveCount ?? model.report.topGroups?.length ?? 0)],
+    ['群里说过话的人', formatNumber(model.report.groupActiveSpeakers ?? 0)],
+    ['群聊活跃天数', `${formatNumber(model.report.groupActiveDays ?? 0)} 天`],
+  ]
+  cards.forEach(([label, value], index) => {
+    drawStatCard(
+      context,
+      64 + index * 244,
+      310,
+      220,
+      190,
+      label,
+      value,
+      palette,
+      index === 0,
+    )
+  })
+
+  context.fillStyle = palette.muted
+  context.font = '700 13px "Cascadia Mono", Consolas, monospace'
+  context.fillText('TOP GROUPS / 最活跃的群', 64, 585)
+  const groups = model.report.topGroups?.slice(0, 6) ?? []
+  if (groups.length === 0) {
+    context.fillStyle = palette.ink
+    context.font = '700 30px "Songti SC", "STSong", serif'
+    context.fillText('这一年还没有读到群聊消息。', 64, 670)
+    return
+  }
+  const maximum = Math.max(1, groups[0]?.count ?? 0)
+  groups.forEach((group, index) => {
+    const y = 650 + index * 108
+    context.fillStyle = palette.muted
+    context.font = '700 14px "Cascadia Mono", Consolas, monospace'
+    context.fillText(pad2(index + 1), 64, y + 28)
+    context.fillStyle = palette.ink
+    context.font = '700 28px "Songti SC", "STSong", serif'
+    context.fillText(truncateText(group.name, 12), 118, y + 30)
+    context.textAlign = 'right'
+    context.font = '700 18px "Microsoft YaHei", sans-serif'
+    context.fillText(`${formatNumber(group.count)} 条`, 1016, y + 30)
+    context.textAlign = 'left'
+    roundedRect(context, 118, y + 48, 898, 18, 9, palette.card, palette.ink)
+    roundedRect(
+      context,
+      118,
+      y + 48,
+      Math.max(24, 898 * (group.count / maximum)),
+      18,
+      9,
+      index === 0 ? palette.accent : palette.ink,
+    )
+  })
+}
+
+const drawMonthlyPage = (
+  context: CanvasRenderingContext2D,
+  model: PosterModel,
+  palette: PosterPalette,
+) => {
+  drawPageChrome(
+    context,
+    7,
     '十二个月',
     '十二个月，十二个常聊的人。',
     palette,
@@ -683,7 +757,7 @@ const drawMixPage = (
 ) => {
   drawPageChrome(
     context,
-    7,
+    8,
     '消息构成',
     '聊天不只有文字，还有表情、图片和语音。',
     palette,
@@ -714,7 +788,9 @@ const drawMixPage = (
   context.fillStyle = '#fffaf0'
   context.font = '700 28px "Songti SC", "STSong", serif'
   context.fillText(
-    `其中群聊消息 ${formatNumber(model.report.groupMessages ?? 0)} 条`,
+    model.report.unknownDirectionMessages > 0
+      ? `有 ${formatNumber(model.report.unknownDirectionMessages)} 条消息方向未知`
+      : '所有消息方向已识别',
     96,
     1210,
   )
@@ -727,7 +803,7 @@ const drawClosingPage = (
 ) => {
   drawPageChrome(
     context,
-    8,
+    9,
     '年度收尾',
     '这一年，被好好记住了。',
     palette,
@@ -768,6 +844,7 @@ const drawPosterPage = (
     milestones: { background: '#f5c84c', ink: '#171612', accent: '#ff6b35', muted: '#5b554d', card: '#fffaf0' },
     words: { background: '#fffaf0', ink: '#171612', accent: '#127d73', muted: '#726b60', card: '#f4efe5' },
     friends: { background: '#f5c84c', ink: '#171612', accent: '#ff6b35', muted: '#5b554d', card: '#fffaf0' },
+    groups: { background: '#163832', ink: '#fffaf0', accent: '#f5c84c', muted: '#9fb0da', card: '#254c46' },
     monthly: { background: '#f4efe5', ink: '#171612', accent: '#127d73', muted: '#726b60', card: '#fffaf0' },
     mix: { background: '#163832', ink: '#fffaf0', accent: '#f5c84c', muted: '#9fb0da', card: '#254c46' },
     closing: { background: '#171612', ink: '#fffaf0', accent: '#f5c84c', muted: '#a59e93', card: '#fffaf0' },
@@ -782,6 +859,7 @@ const drawPosterPage = (
   else if (page.kind === 'milestones') drawMilestonesPage(context, model, palette)
   else if (page.kind === 'words') drawWordsPage(context, model, palette)
   else if (page.kind === 'friends') drawFriendsPage(context, model, palette)
+  else if (page.kind === 'groups') drawGroupsPage(context, model, palette)
   else if (page.kind === 'monthly') drawMonthlyPage(context, model, palette)
   else if (page.kind === 'mix') drawMixPage(context, model, palette)
   else drawClosingPage(context, model, palette)
@@ -816,7 +894,7 @@ export const downloadPoster = async (model: PosterModel): Promise<void> => {
   const downloadUrl = URL.createObjectURL(blob)
   const anchor = document.createElement('a')
   anchor.href = downloadUrl
-  anchor.download = `${model.year}-聊天年度报告-9页.zip`
+  anchor.download = `${model.year}-聊天年度报告-10页.zip`
   anchor.click()
   setTimeout(() => URL.revokeObjectURL(downloadUrl), 1000)
 }

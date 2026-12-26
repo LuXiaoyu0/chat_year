@@ -28,8 +28,8 @@
 - 生成峰值日、最长连续聊天、文字字数、群聊消息和月度好友
 - 导入一份或多份 `native-report.json`
 - 支持多账号、多年份
-- 9 页沉浸式年度故事，支持按钮、键盘和左右滑动切换动画
-- 一次下载 9 张 1080 × 1440 PNG 分享海报包
+- 10 页沉浸式年度故事，支持按钮、键盘和左右滑动切换动画
+- 一次下载 10 张 1080 × 1440 PNG 分享海报包
 - 生成无需后端的报告分享链接
 - 保留对旧 WeFlow-Lite JSON 的兼容导入
 - 静态部署，不需要后端、数据库或登录系统
@@ -169,6 +169,20 @@ Compress-Archive -Force `
       "sentCharacters": 1234,
       "receivedCharacters": 5678,
       "groupMessages": 20,
+      "topGroups": [
+        {
+          "id": "group-1",
+          "name": "项目群",
+          "count": 18,
+          "sent": 6,
+          "received": 12
+        }
+      ],
+      "friendMessages": 100,
+      "friendActiveDays": 20,
+      "groupActiveCount": 2,
+      "groupActiveDays": 10,
+      "groupActiveSpeakers": 8,
       "monthlyTopFriends": [
         {
           "month": 1,

@@ -56,7 +56,7 @@ test('reports missing and unsupported sender maps without guessing', () => {
   }
 })
 
-test('counts unknown directions separately from received messages', () => {
+test('separates private friend and group statistics', () => {
   const dir = mkdtempSync(join(tmpdir(), 'chat-yearbook-reader-test-'))
   const messageDir = join(dir, 'message')
   mkdirSync(messageDir)
@@ -65,10 +65,21 @@ test('counts unknown directions separately from received messages', () => {
 
   try {
     const table = `Msg_${createHash('md5').update('wxid_friend').digest('hex')}`
+    const groupName = '123@chatroom'
+    const groupTable = `Msg_${createHash('md5').update(groupName).digest('hex')}`
     db.exec('CREATE TABLE Name2Id (user_name TEXT)')
     db.prepare('INSERT INTO Name2Id (rowid, user_name) VALUES (?, ?)').run(1, 'wxid_self')
     db.prepare('INSERT INTO Name2Id (rowid, user_name) VALUES (?, ?)').run(2, 'wxid_friend')
+    db.prepare('INSERT INTO Name2Id (rowid, user_name) VALUES (?, ?)').run(3, 'wxid_member')
+    db.prepare('INSERT INTO Name2Id (rowid, user_name) VALUES (?, ?)').run(4, groupName)
     db.exec(`CREATE TABLE ${table} (
+      local_id INTEGER,
+      local_type INTEGER,
+      real_sender_id INTEGER,
+      create_time INTEGER,
+      message_content TEXT
+    )`)
+    db.exec(`CREATE TABLE ${groupTable} (
       local_id INTEGER,
       local_type INTEGER,
       real_sender_id INTEGER,
@@ -85,6 +96,15 @@ test('counts unknown directions separately from received messages', () => {
     db.prepare(`INSERT INTO ${table}
       (local_id, local_type, real_sender_id, create_time, message_content)
       VALUES (?, ?, ?, ?, ?)`).run(3, 1, 99, timestamp + 2, '身份不明')
+    db.prepare(`INSERT INTO ${groupTable}
+      (local_id, local_type, real_sender_id, create_time, message_content)
+      VALUES (?, ?, ?, ?, ?)`).run(1, 1, 1, timestamp + 10, '群里说')
+    db.prepare(`INSERT INTO ${groupTable}
+      (local_id, local_type, real_sender_id, create_time, message_content)
+      VALUES (?, ?, ?, ?, ?)`).run(2, 1, 3, timestamp + 11, 'wxid_member:\n收到')
+    db.prepare(`INSERT INTO ${groupTable}
+      (local_id, local_type, real_sender_id, create_time, message_content)
+      VALUES (?, ?, ?, ?, ?)`).run(3, 1, 99, timestamp + 12, '群里不明')
     db.close()
 
     const states = new Map()
@@ -92,25 +112,39 @@ test('counts unknown directions separately from received messages', () => {
       { dbDir: dir, accountId: 'wxid_self' },
       {},
       'message/message_0.db',
-      new Map([['wxid_friend', { display: '小林' }]]),
+      new Map([
+        ['wxid_friend', { display: '小林' }],
+        [groupName, { display: '项目群' }],
+      ]),
       dir,
       new Set([2025]),
       states,
     )
     const state = states.get(2025)
 
-    assert.equal(state.totalMessages, 3)
-    assert.equal(state.sentMessages, 1)
-    assert.equal(state.receivedMessages, 1)
-    assert.equal(state.unknownDirectionMessages, 1)
+    assert.equal(state.totalMessages, 6)
+    assert.equal(state.sentMessages, 2)
+    assert.equal(state.receivedMessages, 2)
+    assert.equal(state.unknownDirectionMessages, 2)
     assert.deepEqual(state.senderResolutionCounts, {
-      resolved: 2,
-      unmapped_sender_id: 1,
+      resolved: 4,
+      unmapped_sender_id: 2,
     })
-    assert.equal(state.sentCharacters, 3)
-    assert.equal(state.receivedCharacters, 4)
-    assert.equal(state.groupMessages, 0)
-    assert.deepEqual([...state.dailyCounts.entries()], [['2025-1-1', 3]])
+    assert.equal(state.sentCharacters, 6)
+    assert.equal(state.receivedCharacters, 6)
+    assert.equal(state.friendMessages, 3)
+    assert.equal(state.friendSentMessages, 1)
+    assert.equal(state.friendReceivedMessages, 1)
+    assert.equal(state.friendUnknownDirectionMessages, 1)
+    assert.equal(state.friendDays.size, 1)
+    assert.equal(state.groupMessages, 3)
+    assert.equal(state.groupSentMessages, 1)
+    assert.equal(state.groupReceivedMessages, 1)
+    assert.equal(state.groupUnknownDirectionMessages, 1)
+    assert.equal(state.groupDays.size, 1)
+    assert.equal(state.groupConversations.size, 1)
+    assert.equal(state.groupSpeakers.size, 1)
+    assert.deepEqual([...state.dailyCounts.entries()], [['2025-1-1', 6]])
     assert.deepEqual([...state.monthlyFriendMap.get(1).values()][0], {
       id: createHash('sha256').update('wxid_friend').digest('hex').slice(0, 16),
       name: '小林',
@@ -123,12 +157,34 @@ test('counts unknown directions separately from received messages', () => {
       sent: 1,
       received: 1,
     })
+    assert.deepEqual([...state.groupMap.values()][0], {
+      id: createHash('sha256').update(groupName).digest('hex').slice(0, 16),
+      name: '项目群',
+      count: 3,
+      sent: 1,
+      received: 1,
+    })
 
     const report = finishReport(state, false)
-    assert.deepEqual(report.peakDay, { date: '2025-1-1', count: 3 })
+    assert.deepEqual(report.peakDay, { date: '2025-1-1', count: 6 })
     assert.equal(report.longestStreak, 1)
-    assert.equal(report.sentCharacters, 3)
-    assert.equal(report.receivedCharacters, 4)
+    assert.equal(report.sentCharacters, 6)
+    assert.equal(report.receivedCharacters, 6)
+    assert.equal(report.friendMessages, 3)
+    assert.equal(report.friendActiveDays, 1)
+    assert.equal(report.groupActiveCount, 1)
+    assert.equal(report.groupActiveDays, 1)
+    assert.equal(report.groupActiveSpeakers, 1)
+    assert.equal(report.groupSentMessages, 1)
+    assert.equal(report.groupReceivedMessages, 1)
+    assert.equal(report.groupUnknownDirectionMessages, 1)
+    assert.deepEqual(report.topGroups, [{
+      id: createHash('sha256').update(groupName).digest('hex').slice(0, 16),
+      name: '项目群',
+      count: 3,
+      sent: 1,
+      received: 1,
+    }])
     assert.deepEqual(report.monthlyTopFriends, [{
       month: 1,
       id: createHash('sha256').update('wxid_friend').digest('hex').slice(0, 16),
@@ -139,6 +195,7 @@ test('counts unknown directions separately from received messages', () => {
     const anonymous = finishReport(state, true)
     assert.equal(anonymous.topFriends[0].name, '好友 1')
     assert.equal(anonymous.monthlyTopFriends[0].name, '好友 1')
+    assert.equal(anonymous.topGroups[0].name, '群聊 1')
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

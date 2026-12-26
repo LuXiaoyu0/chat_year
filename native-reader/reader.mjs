@@ -30,6 +30,7 @@ import {
   safeErrorMessage,
   stripGroupPrefix,
 } from './sender-identity.mjs'
+import { keywordTokens } from './keyword-filter.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const NATIVE_FORMAT = 'chat-yearbook-native-v2'
@@ -39,13 +40,6 @@ const ZSTD_MAGIC = 0xfd2fb528
 
 const TOKEN_RE = /^[0-9a-f]{64}$/i
 const KDF_ITERATIONS = 256_000
-
-const stopWords = new Set([
-  '我们', '你们', '他们', '这个', '那个', '什么', '怎么', '可以', '就是',
-  '还是', '然后', '但是', '因为', '所以', '一个', '不是', '没有', '自己',
-  '现在', '已经', '如果', '真的', '感觉', '今天', '明天', '昨天', '哈哈',
-  '哈哈哈', '哈哈哈哈哈', '好的', '谢谢', '没事',
-])
 
 const typeLabels = {
   1: 'text',
@@ -504,32 +498,6 @@ function typeName(localType, text) {
   return typeLabels[base] || `type-${base}`
 }
 
-function cleanKeywordText(text) {
-  if (!text || text.includes('<')) return ''
-  return text
-    .replace(/https?:\/\/\S+/giu, ' ')
-    .replace(/\[[^\]]{1,16}\]/gu, ' ')
-    .replace(/&[a-z]+;/giu, ' ')
-    .replace(/[@#]\S+/gu, ' ')
-    .replace(/[^\p{Script=Han}\p{L}\s]/gu, ' ')
-    .replace(/\s+/gu, ' ')
-    .trim()
-}
-
-function keywordTokens(text) {
-  const cleaned = cleanKeywordText(text)
-  if (!cleaned) return []
-  if (typeof Intl.Segmenter === 'function') {
-    return [...new Intl.Segmenter('zh-CN', { granularity: 'word' }).segment(cleaned)]
-      .filter((part) => part.isWordLike)
-      .map((part) => part.segment.trim().toLowerCase())
-      .filter((word) => word.length >= 2 && !stopWords.has(word) && !/^\d+$/u.test(word))
-  }
-  return cleaned.split(/\s+/u)
-    .map((word) => word.toLowerCase())
-    .filter((word) => word.length >= 2 && !stopWords.has(word) && !/^\d+$/u.test(word))
-}
-
 function newYearState(year) {
   return {
     year,
@@ -540,7 +508,19 @@ function newYearState(year) {
     senderResolutionCounts: {},
     sentCharacters: 0,
     receivedCharacters: 0,
+    friendMessages: 0,
+    friendSentMessages: 0,
+    friendReceivedMessages: 0,
+    friendUnknownDirectionMessages: 0,
+    friendDays: new Set(),
     groupMessages: 0,
+    groupSentMessages: 0,
+    groupReceivedMessages: 0,
+    groupUnknownDirectionMessages: 0,
+    groupDays: new Set(),
+    groupConversations: new Set(),
+    groupSpeakers: new Set(),
+    groupMap: new Map(),
     dailyCounts: new Map(),
     monthlyFriendMap: new Map(),
     conversations: new Set(),
@@ -610,7 +590,8 @@ export function readMessageDb(account, keys, rel, contacts, tempDir, years, stat
       const isGroup = username.endsWith('@chatroom')
       const isOfficial = username.startsWith('gh_') || username === 'filehelper'
       const conversationType = isGroup ? 'group' : isOfficial ? 'official' : 'direct'
-      const conversationLabel = displayName(contacts, username) || username
+      const contactLabel = contacts.get(username)?.display || ''
+      const conversationLabel = contactLabel || (isGroup ? '' : username)
       for (const row of rows) {
         const timestamp = Number(row.create_time)
         if (!Number.isFinite(timestamp) || timestamp <= 0) continue
@@ -624,7 +605,6 @@ export function readMessageDb(account, keys, rel, contacts, tempDir, years, stat
         const dayKey = localDayKey(date)
         state.dailyCounts.set(dayKey, (state.dailyCounts.get(dayKey) || 0) + 1)
         state.conversations.add(username)
-        if (isGroup) state.groupMessages += 1
 
         const identity = classifySender({
           senderId: row.real_sender_id,
@@ -641,6 +621,31 @@ export function readMessageDb(account, keys, rel, contacts, tempDir, years, stat
         else if (identity.direction === 'received') state.receivedMessages += 1
         else state.unknownDirectionMessages += 1
 
+        if (isGroup) {
+          state.groupMessages += 1
+          state.groupDays.add(dayKey)
+          state.groupConversations.add(username)
+          if (identity.direction === 'sent') state.groupSentMessages += 1
+          else if (identity.direction === 'received') {
+            state.groupReceivedMessages += 1
+            if (identity.senderStatus === 'resolved' && identity.senderUsername) {
+              state.groupSpeakers.add(identity.senderUsername)
+            }
+          } else state.groupUnknownDirectionMessages += 1
+
+          const rank = state.groupMap.get(username) || {
+            id: createHash('sha256').update(username).digest('hex').slice(0, 16),
+            name: conversationLabel || '未命名群聊',
+            count: 0,
+            sent: 0,
+            received: 0,
+          }
+          rank.count += 1
+          if (identity.direction === 'sent') rank.sent += 1
+          else if (identity.direction === 'received') rank.received += 1
+          state.groupMap.set(username, rank)
+        }
+
         const weekday = (date.getDay() + 6) % 7
         state.heatmap[weekday][date.getHours()] += 1
 
@@ -650,6 +655,12 @@ export function readMessageDb(account, keys, rel, contacts, tempDir, years, stat
         state.typeMap.set(kind, (state.typeMap.get(kind) || 0) + 1)
 
         if (!isGroup && !isOfficial) {
+          state.friendMessages += 1
+          state.friendDays.add(dayKey)
+          if (identity.direction === 'sent') state.friendSentMessages += 1
+          else if (identity.direction === 'received') state.friendReceivedMessages += 1
+          else state.friendUnknownDirectionMessages += 1
+
           const month = date.getMonth() + 1
           const monthly = state.monthlyFriendMap.get(month) || new Map()
           const monthlyRank = monthly.get(username) || {
@@ -701,6 +712,17 @@ export function finishReport(state, anonymize) {
     const index = anonymousIds.get(person.id)
     return { ...person, id: `friend-${index}`, name: `好友 ${index}` }
   }
+  let anonymousGroupIndex = 0
+  const anonymousGroupIds = new Map()
+  const anonymizeGroup = (group) => {
+    if (!anonymize) return group
+    if (!anonymousGroupIds.has(group.id)) {
+      anonymousGroupIndex += 1
+      anonymousGroupIds.set(group.id, anonymousGroupIndex)
+    }
+    const index = anonymousGroupIds.get(group.id)
+    return { ...group, id: `group-${index}`, name: `群聊 ${index}` }
+  }
 
   const typeCounts = [...state.typeMap.entries()]
     .map(([type, count]) => ({ type, count }))
@@ -709,6 +731,10 @@ export function finishReport(state, anonymize) {
     .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'zh-CN'))
     .slice(0, 8)
     .map(anonymizePerson)
+  const topGroups = [...state.groupMap.values()]
+    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'zh-CN'))
+    .slice(0, 8)
+    .map(anonymizeGroup)
   const keywords = [...state.keywordMap.entries()]
     .map(([word, count]) => ({ word, count }))
     .sort((a, b) => b.count - a.count || a.word.localeCompare(b.word, 'zh-CN'))
@@ -748,7 +774,19 @@ export function finishReport(state, anonymize) {
     senderResolutionCounts: state.senderResolutionCounts,
     sentCharacters: state.sentCharacters,
     receivedCharacters: state.receivedCharacters,
+    friendMessages: state.friendMessages,
+    friendSentMessages: state.friendSentMessages,
+    friendReceivedMessages: state.friendReceivedMessages,
+    friendUnknownDirectionMessages: state.friendUnknownDirectionMessages,
+    friendActiveDays: state.friendDays.size,
     groupMessages: state.groupMessages,
+    groupSentMessages: state.groupSentMessages,
+    groupReceivedMessages: state.groupReceivedMessages,
+    groupUnknownDirectionMessages: state.groupUnknownDirectionMessages,
+    groupActiveDays: state.groupDays.size,
+    groupActiveCount: state.groupConversations.size,
+    groupActiveSpeakers: state.groupSpeakers.size,
+    topGroups,
     peakDay: peakEntry ? { date: peakEntry[0], count: peakEntry[1] } : null,
     longestStreak,
     monthlyTopFriends,

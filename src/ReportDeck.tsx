@@ -36,6 +36,7 @@ type SlideKind =
   | 'milestones'
   | 'words'
   | 'friends'
+  | 'groups'
   | 'monthly'
   | 'mix'
   | 'closing'
@@ -52,6 +53,7 @@ const SLIDES: SlideDefinition[] = [
   { kind: 'milestones', label: '高光时刻' },
   { kind: 'words', label: '文字与关键词' },
   { kind: 'friends', label: '年度好友' },
+  { kind: 'groups', label: '群聊温度' },
   { kind: 'monthly', label: '十二个月' },
   { kind: 'mix', label: '消息构成' },
   { kind: 'closing', label: '年度收尾' },
@@ -79,7 +81,7 @@ const SlideHeader = ({
 }) => (
   <header className="story-slide-heading">
     <span className="story-slide-kicker">
-      {pad2(index)} / 09 · {kicker}
+      {pad2(index)} / {pad2(SLIDES.length)} · {kicker}
     </span>
     <h2>{title}</h2>
     {children}
@@ -247,11 +249,17 @@ const FriendsSlide = ({
   const maximum = Math.max(1, friends[0]?.count ?? 0)
   return (
     <div className="story-slide__inner story-slide__inner--warm">
-      <SlideHeader index={index} kicker="PEOPLE" title="这一年，谁最常出现在你的对话框？" />
+      <SlideHeader index={index} kicker="FRIEND CHATS" title="私聊里，谁最常出现在你的对话框？" />
       <div className="story-friend-hero">
         <span>年度好友</span>
         <strong>{friends[0]?.name ?? '暂无'}</strong>
         <small>{friends[0] ? `${formatNumber(friends[0].count)} 条消息` : '还没有好友私聊'}</small>
+      </div>
+      <div className="story-friend-meta">
+        <span>私聊消息 {formatNumber(report.friendMessages ?? 0)}</span>
+        <span>活跃 {formatNumber(report.friendActiveDays ?? 0)} 天</span>
+        <span>发出 {formatNumber(report.friendSentMessages ?? 0)}</span>
+        <span>收到 {formatNumber(report.friendReceivedMessages ?? 0)}</span>
       </div>
       <div className="story-friend-list">
         {friends.map((friend, friendIndex) => (
@@ -263,6 +271,45 @@ const FriendsSlide = ({
           </div>
         ))}
       </div>
+    </div>
+  )
+}
+
+const GroupsSlide = ({
+  report,
+  index,
+}: {
+  report: YearReport
+  index: number
+}) => {
+  const groups = report.topGroups ?? []
+  const maximum = Math.max(1, groups[0]?.count ?? 0)
+  return (
+    <div className="story-slide__inner story-slide__inner--groups">
+      <SlideHeader index={index} kicker="GROUP CHATS" title="群聊，是另一片热闹。" />
+      <div className="story-group-stats">
+        <StoryStat label="群聊消息" value={formatNumber(report.groupMessages ?? 0)} note="所有群聊里的往来" accent />
+        <StoryStat label="活跃群聊" value={formatNumber(report.groupActiveCount ?? groups.length)} note="这一年出现过的群" />
+        <StoryStat label="群里说过话的人" value={formatNumber(report.groupActiveSpeakers ?? 0)} note="仅统计可确认的群成员" />
+        <StoryStat label="群聊活跃天数" value={`${formatNumber(report.groupActiveDays ?? 0)} 天`} note="群里亮起过的日子" />
+      </div>
+      {groups.length > 0 ? (
+        <div className="story-friend-list story-group-list">
+          {groups.slice(0, 6).map((group, groupIndex) => (
+            <div className="story-friend-row" key={group.id}>
+              <span className="story-friend-rank">{pad2(groupIndex + 1)}</span>
+              <strong>{group.name}</strong>
+              <div className="story-friend-track"><i style={{ width: `${Math.max(4, (group.count / maximum) * 100)}%` }} /></div>
+              <em>{formatNumber(group.count)} 条</em>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <p className="story-group-empty">这一年还没有读到群聊消息。</p>
+      )}
+      {(report.groupUnknownDirectionMessages ?? 0) > 0 && (
+        <p className="story-slide-note">还有 {formatNumber(report.groupUnknownDirectionMessages ?? 0)} 条群消息方向未知，仍计入总量。</p>
+      )}
     </div>
   )
 }
@@ -317,8 +364,10 @@ const MixSlide = ({
         ))}
       </div>
       <div className="story-group-note">
-        <span>GROUP CHATS</span>
-        <strong>其中群聊消息 {formatNumber(report.groupMessages ?? 0)} 条</strong>
+        <span>DIRECTION CHECK</span>
+        <strong>{report.unknownDirectionMessages > 0
+          ? `${formatNumber(report.unknownDirectionMessages)} 条方向未知`
+          : '所有消息方向已识别'}</strong>
       </div>
     </div>
   )
@@ -382,6 +431,7 @@ const renderSlide = (
   if (kind === 'milestones') return <MilestonesSlide report={report} index={index} />
   if (kind === 'words') return <WordsSlide report={report} index={index} />
   if (kind === 'friends') return <FriendsSlide report={report} index={index} />
+  if (kind === 'groups') return <GroupsSlide report={report} index={index} />
   if (kind === 'monthly') return <MonthlySlide report={report} index={index} />
   if (kind === 'mix') return <MixSlide report={report} index={index} />
   return <ClosingSlide report={report} index={index} />
@@ -454,7 +504,7 @@ export const ReportDeck = ({
         <div className="story-toolbar__right">
           <button className="story-action" type="button" onClick={onShare}>复制分享链接</button>
           <button className="story-action story-action--primary" type="button" disabled={posterBusy} onClick={onDownloadPoster}>
-            {posterBusy ? '正在生成 9 页…' : '下载 9 页海报'}
+            {posterBusy ? '正在生成 10 页…' : '下载 10 页海报'}
           </button>
         </div>
       </header>

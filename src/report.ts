@@ -71,6 +71,8 @@ export type FriendRank = {
   received: number
 }
 
+export type GroupRank = FriendRank
+
 export type WordCount = {
   word: string
   count: number
@@ -120,6 +122,18 @@ export type YearReport = {
   sentCharacters?: number
   receivedCharacters?: number
   groupMessages?: number
+  groupSentMessages?: number
+  groupReceivedMessages?: number
+  groupUnknownDirectionMessages?: number
+  groupActiveDays?: number
+  groupActiveCount?: number
+  groupActiveSpeakers?: number
+  topGroups?: GroupRank[]
+  friendMessages?: number
+  friendSentMessages?: number
+  friendReceivedMessages?: number
+  friendUnknownDirectionMessages?: number
+  friendActiveDays?: number
   monthlyTopFriends?: MonthlyTopFriend[]
 }
 
@@ -456,6 +470,57 @@ const parseYearReport = (value: unknown, index: number): YearReport => {
     groupMessages: parseOptionalNonNegativeInteger(
       item.groupMessages,
       `${path}.groupMessages`,
+    ),
+    groupSentMessages: parseOptionalNonNegativeInteger(
+      item.groupSentMessages,
+      `${path}.groupSentMessages`,
+    ),
+    groupReceivedMessages: parseOptionalNonNegativeInteger(
+      item.groupReceivedMessages,
+      `${path}.groupReceivedMessages`,
+    ),
+    groupUnknownDirectionMessages: parseOptionalNonNegativeInteger(
+      item.groupUnknownDirectionMessages,
+      `${path}.groupUnknownDirectionMessages`,
+    ),
+    groupActiveDays: parseOptionalNonNegativeInteger(
+      item.groupActiveDays,
+      `${path}.groupActiveDays`,
+    ),
+    groupActiveCount: parseOptionalNonNegativeInteger(
+      item.groupActiveCount,
+      `${path}.groupActiveCount`,
+    ),
+    groupActiveSpeakers: parseOptionalNonNegativeInteger(
+      item.groupActiveSpeakers,
+      `${path}.groupActiveSpeakers`,
+    ),
+    topGroups: item.topGroups === undefined
+      ? undefined
+      : parseStringArray(item.topGroups, `${path}.topGroups`)
+        .map((entry, entryIndex) => parseFriendRank(
+          entry,
+          `${path}.topGroups[${entryIndex}]`,
+        )),
+    friendMessages: parseOptionalNonNegativeInteger(
+      item.friendMessages,
+      `${path}.friendMessages`,
+    ),
+    friendSentMessages: parseOptionalNonNegativeInteger(
+      item.friendSentMessages,
+      `${path}.friendSentMessages`,
+    ),
+    friendReceivedMessages: parseOptionalNonNegativeInteger(
+      item.friendReceivedMessages,
+      `${path}.friendReceivedMessages`,
+    ),
+    friendUnknownDirectionMessages: parseOptionalNonNegativeInteger(
+      item.friendUnknownDirectionMessages,
+      `${path}.friendUnknownDirectionMessages`,
+    ),
+    friendActiveDays: parseOptionalNonNegativeInteger(
+      item.friendActiveDays,
+      `${path}.friendActiveDays`,
     ),
     monthlyTopFriends: item.monthlyTopFriends === undefined
       ? undefined

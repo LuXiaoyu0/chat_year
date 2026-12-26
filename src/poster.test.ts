@@ -33,7 +33,7 @@ describe('poster model', () => {
     })
     expect(model.topFriend.length).toBeLessThanOrEqual(12)
     expect(model.topKeyword.length).toBeLessThanOrEqual(12)
-    expect(model.pages).toHaveLength(9)
+    expect(model.pages).toHaveLength(10)
     expect(model.pages.map((page) => page.kind)).toEqual([
       'cover',
       'overview',
@@ -41,6 +41,7 @@ describe('poster model', () => {
       'milestones',
       'words',
       'friends',
+      'groups',
       'monthly',
       'mix',
       'closing',

@@ -4,6 +4,7 @@ import {
   safeErrorMessage,
   stripGroupPrefix,
 } from './sender-identity.mjs'
+import { keywordTokens } from './keyword-filter.mjs'
 
 const names = new Map([
   [2, 'wxid_friend'],
@@ -96,5 +97,20 @@ describe('classifySender', () => {
     expect(safeErrorMessage(new Error(
       'open D:\\Users\\zhouy\\Documents\\xwechat_files\\message_0.db failed',
     ))).toBe('open <本地路径> failed')
+  })
+})
+
+describe('keywordTokens', () => {
+  it('drops measure words and empty conversational filler', () => {
+    const words = keywordTokens('一份一个这样的实验，可以继续；论文一份。不是没有。')
+
+    expect(words).toContain('实验')
+    expect(words).toContain('论文')
+    expect(words).not.toContain('一份')
+    expect(words).not.toContain('一个')
+    expect(words).not.toContain('这样')
+    expect(words).not.toContain('可以')
+    expect(words).not.toContain('不是')
+    expect(words).not.toContain('没有')
   })
 })

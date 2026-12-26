@@ -2437,6 +2437,16 @@ svg {
   line-height: 1;
 }
 
+.story-friend-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  margin-top: 16px;
+  color: rgba(23, 22, 18, 0.68);
+  font-family: "Cascadia Mono", Consolas, monospace;
+  font-size: 0.66rem;
+}
+
 .story-friend-list {
   display: grid;
   gap: 13px;
@@ -2488,6 +2498,73 @@ svg {
 
 .story-friend-row:first-child .story-friend-track i {
   background: var(--orange);
+}
+
+.story-slide__inner--groups {
+  color: #fffaf0;
+  background: linear-gradient(135deg, #163832 0%, #0d2724 100%);
+}
+
+.story-slide__inner--groups .story-slide-kicker {
+  color: var(--yellow);
+}
+
+.story-group-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 10px;
+}
+
+.story-slide__inner--groups .story-stat {
+  min-height: 158px;
+  padding: 16px;
+  color: #fffaf0;
+  background: rgba(255, 250, 240, 0.08);
+  border-color: rgba(255, 250, 240, 0.24);
+}
+
+.story-slide__inner--groups .story-stat--accent {
+  color: var(--ink);
+  background: var(--yellow);
+  border-color: var(--ink);
+}
+
+.story-slide__inner--groups .story-stat > p {
+  color: rgba(255, 250, 240, 0.58);
+}
+
+.story-slide__inner--groups .story-stat--accent > p {
+  color: rgba(23, 22, 18, 0.64);
+}
+
+.story-group-list {
+  margin-top: 28px;
+}
+
+.story-slide__inner--groups .story-friend-rank,
+.story-slide__inner--groups .story-friend-row em {
+  color: rgba(255, 250, 240, 0.58);
+}
+
+.story-slide__inner--groups .story-friend-track {
+  background: rgba(255, 250, 240, 0.08);
+  border-color: rgba(255, 250, 240, 0.28);
+}
+
+.story-slide__inner--groups .story-friend-track i {
+  background: var(--yellow);
+}
+
+.story-slide__inner--groups .story-friend-row:first-child .story-friend-track i {
+  background: var(--orange);
+}
+
+.story-group-empty {
+  margin: auto 0;
+  color: rgba(255, 250, 240, 0.58);
+  font-family: "Songti SC", "STSong", serif;
+  font-size: 1.6rem;
 }
 
 .story-months-grid {
@@ -2805,6 +2882,10 @@ svg {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
+  .story-group-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   .story-rhythm-layout {
     grid-template-columns: 1fr;
     align-items: start;
@@ -2911,6 +2992,7 @@ svg {
   .story-overview-grid,
   .story-milestone-grid,
   .story-word-stats,
+  .story-group-stats,
   .story-months-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -3008,6 +3090,7 @@ svg {
   .story-overview-grid,
   .story-milestone-grid,
   .story-word-stats,
+  .story-group-stats,
   .story-months-grid {
     grid-template-columns: 1fr;
   }
