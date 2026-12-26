@@ -82,6 +82,7 @@ New-Item -ItemType Directory -Force public\downloads | Out-Null
 Compress-Archive -Force `
   -LiteralPath native-reader\reader.mjs, `
     native-reader\sender-identity.mjs, `
+    native-reader\keyword-filter.mjs, `
     native-reader\sqlcipher.js, `
     native-reader\wxkey.py, `
     native-reader\LICENSE, `
