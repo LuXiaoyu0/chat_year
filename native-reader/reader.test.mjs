@@ -4,7 +4,8 @@ import {
   safeErrorMessage,
   stripGroupPrefix,
 } from './sender-identity.mjs'
-import { keywordTokens } from './keyword-filter.mjs'
+import { contactExcludedTerms, keywordTokens } from './keyword-filter.mjs'
+import { performance } from 'node:perf_hooks'
 
 const names = new Map([
   [2, 'wxid_friend'],
@@ -141,13 +142,40 @@ describe('keywordTokens', () => {
   })
 
   it('removes excluded contact names while keeping the surrounding topic', () => {
+    const excludedTerms = contactExcludedTerms(new Map([
+      ['wxid_friend', { display: '王思若楠' }],
+    ]))
     const words = keywordTokens('王思若楠做了实验', {
-      excludedTerms: new Set(['王思若楠']),
+      excludedTerms,
     })
 
     expect(words).toContain('实验')
     expect(words).not.toContain('王思')
     expect(words).not.toContain('若楠')
     expect(words).not.toContain('王思若楠')
+  })
+
+  it('reuses a large contact exclusion set without rebuilding it for every message', () => {
+    const excludedTerms = contactExcludedTerms(new Map(
+      Array.from({ length: 12_000 }, (_, index) => {
+        const suffix = Array.from({ length: 3 }, (_, position) =>
+          String.fromCharCode(97 + Math.floor(index / (26 ** position)) % 26),
+        ).join('')
+        return [`wxid_${index}`, { display: `contact${suffix}` }]
+      }),
+    ))
+    expect(excludedTerms.size).toBe(12_000)
+
+    const startedAt = performance.now()
+    for (let index = 0; index < 1_000; index += 1) {
+      expect(keywordTokens('论文实验数据', { excludedTerms })).toEqual([
+        '论文',
+        '实验',
+        '数据',
+      ])
+    }
+    const elapsed = performance.now() - startedAt
+
+    expect(elapsed).toBeLessThan(500)
   })
 })

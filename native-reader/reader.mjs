@@ -814,8 +814,12 @@ function makeReport(account, options) {
     if (messageDbs.length === 0) throw new Error('没有找到 message/message_N.db 消息库')
 
     for (const rel of messageDbs) {
+      const startedAt = Date.now()
+      log(`开始读取 ${rel}`)
       try {
         readMessageDb(account, keys, rel, contacts, tempDir, years, states)
+        const seconds = ((Date.now() - startedAt) / 1000).toFixed(1)
+        log(`${rel} 读取完成（${seconds} 秒）`)
       } catch (error) {
         const message = safeErrorMessage(error)
         failedMessageDbs.push({ db: rel, message })

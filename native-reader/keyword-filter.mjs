@@ -27,6 +27,15 @@ const formMarkers = [
   '收集', '汇总', '请假单', '请假条', '报名表', '登记表',
 ]
 
+const formMarkerPattern = new RegExp(
+  [...formMarkers].sort((a, b) => b.length - a.length).join('|'),
+  'gu',
+)
+const wordSegmenter = typeof Intl.Segmenter === 'function'
+  ? new Intl.Segmenter('zh-CN', { granularity: 'word' })
+  : null
+const contactExclusionCache = new WeakMap()
+
 const measureWordPattern =
   /^[一二三四五六七八九十百千万亿两数几每各某]?(?:个|份|张|条|只|件|次|下|点|套|批|位|名|台|本|段|场|双|对|些|种|样|边|面|里|处|回|遍|趟|杯|碗|箱|包|袋|盒|瓶|支|根|棵|片|块|把|辆|架|座|间|层|页|行|句|声|步|岁|年|月|天|周|日|小时|分钟)$/u
 
@@ -37,37 +46,40 @@ function normalizedTerm(value) {
   return cleanKeywordText(value).toLowerCase()
 }
 
+function segmentWords(cleaned) {
+  if (wordSegmenter) {
+    return [...wordSegmenter.segment(cleaned)]
+      .filter((part) => part.isWordLike)
+      .map((part) => part.segment.trim().toLowerCase())
+  }
+  return cleaned.split(/\s+/u).map((word) => word.toLowerCase())
+}
+
 function isFormOrRosterText(text) {
   const raw = String(text || '').trim()
   if (!raw) return false
 
-  const markerCount = formMarkers.filter((marker) => raw.includes(marker)).length
-  if (markerCount >= 3) return true
+  const markers = new Set()
+  for (const match of raw.matchAll(formMarkerPattern)) {
+    markers.add(match[0])
+    if (markers.size >= 3) return true
+  }
 
-  const items = cleanKeywordText(raw)
-    .split(/\s+/u)
+  const items = raw
+    .split(/[\s,，、;；/|]+/u)
     .map((item) => item.trim())
     .filter(Boolean)
   if (items.length < 4) return false
   return items.every((item) => /^[\p{Script=Han}]{2,4}$/u.test(item))
 }
 
-function removeExcludedTerms(text, excludedTerms) {
-  if (!excludedTerms) return text
-  const terms = [...excludedTerms]
-    .map(normalizedTerm)
-    .filter((term) => term.length >= 2)
-    .sort((a, b) => b.length - a.length)
-  let result = text.toLowerCase()
-  for (const term of terms) {
-    if (result.includes(term)) result = result.split(term).join(' ')
-  }
-  return result
-}
-
 export function contactExcludedTerms(contacts) {
+  if (!contacts) return new Set()
+  if (contactExclusionCache.has(contacts)) {
+    return contactExclusionCache.get(contacts)
+  }
+
   const terms = new Set()
-  if (!contacts) return terms
   for (const [username, contact] of contacts) {
     if (
       !username
@@ -76,11 +88,14 @@ export function contactExcludedTerms(contacts) {
       || username === 'filehelper'
     ) continue
     for (const value of [contact?.display, contact?.remark, contact?.nick]) {
-      const term = normalizedTerm(value)
-      if (term.length < 2 || /^wxid_/iu.test(term)) continue
-      terms.add(term)
+      const cleaned = normalizedTerm(value)
+      if (cleaned.length < 2 || /^wxid_/iu.test(cleaned)) continue
+      for (const term of segmentWords(cleaned)) {
+        if (term.length >= 2) terms.add(term)
+      }
     }
   }
+  contactExclusionCache.set(contacts, terms)
   return terms
 }
 
@@ -98,20 +113,16 @@ export function cleanKeywordText(text) {
 
 export function keywordTokens(text, options = {}) {
   if (isFormOrRosterText(text)) return []
-  const cleaned = removeExcludedTerms(
-    cleanKeywordText(text),
-    options.excludedTerms,
-  )
+  const cleaned = cleanKeywordText(text)
   if (!cleaned) return []
-  const words = typeof Intl.Segmenter === 'function'
-    ? [...new Intl.Segmenter('zh-CN', { granularity: 'word' }).segment(cleaned)]
-      .filter((part) => part.isWordLike)
-      .map((part) => part.segment.trim().toLowerCase())
-    : cleaned.split(/\s+/u).map((word) => word.toLowerCase())
+  const excludedTerms = options.excludedTerms instanceof Set
+    ? options.excludedTerms
+    : new Set(options.excludedTerms || [])
 
-  return words.filter((word) =>
+  return segmentWords(cleaned).filter((word) =>
     word.length >= 2
     && !stopWords.has(word)
+    && !excludedTerms.has(word)
     && !measureWordPattern.test(word)
     && !demonstrativePattern.test(word)
     && !/^\d+$/u.test(word))
