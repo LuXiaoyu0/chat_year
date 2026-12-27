@@ -15,7 +15,7 @@
 
 ## 最简单的用法
 
-1. 解压整个文件夹。
+1. 先把 ZIP 完整解压到普通文件夹；不要在 Windows 的 ZIP 预览窗口中直接双击。
 2. 保持微信登录并运行。
 3. 双击 `start-reader.bat`。
 4. 首次运行会自动下载 Node.js 和 Python 便携包，校验 SHA-256 后缓存在 `%LOCALAPPDATA%\ChatYearbook\runtime`。

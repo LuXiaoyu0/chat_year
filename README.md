@@ -70,6 +70,8 @@ public/downloads/chat-yearbook-reader.zip
 
 不需要管理员权限，也不会修改系统环境变量。下载过的运行时下一次会直接复用。
 
+请先把压缩包完整解压，再双击解压目录里的 `start-reader.bat`；不要在 Windows 的 ZIP 预览窗口中直接双击它。
+
 本地源码运行示例：
 
 ```powershell

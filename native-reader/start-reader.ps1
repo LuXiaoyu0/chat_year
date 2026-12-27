@@ -15,6 +15,9 @@ $PythonSha256 = "009d6bf7e3b2ddca3d784fa09f90fe54336d5b60f0e0f305c37f400bf83cfd3
 $Root = $PSScriptRoot
 
 if (-not $RuntimeRoot) {
+    $RuntimeRoot = $env:CHAT_YEARBOOK_RUNTIME_ROOT
+}
+if (-not $RuntimeRoot) {
     $RuntimeRoot = Join-Path $env:LOCALAPPDATA "ChatYearbook\runtime"
 }
 $RuntimeRoot = [IO.Path]::GetFullPath($RuntimeRoot)
