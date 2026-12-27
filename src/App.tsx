@@ -775,7 +775,7 @@ const App = () => {
                 下载 Windows 本地读取器
               </a>
               <p className="reader-meta">
-                Windows 微信 4.x · Node.js 24+ · Python 3.8+ · 需要保持微信登录
+                Windows 微信 4.x · 首次自动准备便携运行时 · 无需安装 Node / Python
               </p>
               <div className="step-list">
                 <div><span>01</span><p><strong>下载并运行</strong>解压后双击 start-reader.bat</p></div>

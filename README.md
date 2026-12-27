@@ -62,6 +62,14 @@ public/downloads/chat-yearbook-reader.zip
 
 校验值：`public/downloads/chat-yearbook-reader.zip.sha256`
 
+普通用户不需要安装 Node.js 或 Python。首次双击 `start-reader.bat` 时，启动脚本会从 Node.js 和 Python 官方源（或国内镜像）下载经过 SHA-256 校验的便携运行时，并缓存到：
+
+```text
+%LOCALAPPDATA%\ChatYearbook\runtime
+```
+
+不需要管理员权限，也不会修改系统环境变量。下载过的运行时下一次会直接复用。
+
 本地源码运行示例：
 
 ```powershell
@@ -88,7 +96,8 @@ Compress-Archive -Force `
     native-reader\LICENSE, `
     native-reader\README.md, `
     native-reader\THIRD_PARTY_NOTICES.md, `
-    native-reader\start-reader.bat `
+    native-reader\start-reader.bat, `
+    native-reader\start-reader.ps1 `
   -DestinationPath public\downloads\chat-yearbook-reader.zip
 ```
 
@@ -125,8 +134,8 @@ Compress-Archive -Force `
 ## 支持范围
 
 - Windows 微信 4.x
-- Node.js 24+
-- Python 3.8+
+- Windows 10/11（内置 PowerShell 5.1+）
+- 首次运行需要网络下载便携运行时；无需安装 Node.js/Python，后续可离线复用
 - 微信必须登录并保持运行
 - 当前实测环境：微信 4.2.0.53
 

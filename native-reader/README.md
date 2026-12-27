@@ -8,8 +8,8 @@
 
 - Windows 10/11（64 位）
 - 微信 4.x，且当前账号已经登录并保持运行
-- Node.js 24 或更高版本
-- Python 3.8 或更高版本
+- 系统自带 PowerShell
+- 首次运行需要联网下载便携运行时，不需要安装 Node.js 或 Python
 
 微信升级后，内存结构可能变化，自动取密钥也可能暂时失效。程序遇到这种情况会直接报错，不会生成不完整的假报告。
 
@@ -18,12 +18,17 @@
 1. 解压整个文件夹。
 2. 保持微信登录并运行。
 3. 双击 `start-reader.bat`。
-4. 等待完成后，文件夹里会出现 `native-report.json`。
-5. 回到网页，导入这个 JSON 生成年度报告。
+4. 首次运行会自动下载 Node.js 和 Python 便携包，校验 SHA-256 后缓存在 `%LOCALAPPDATA%\ChatYearbook\runtime`。
+5. 等待完成后，文件夹里会出现 `native-report.json`。
+6. 回到网页，导入这个 JSON 生成年度报告。
 
 程序会优先自动寻找微信数据目录，并选择最近活跃的账号。
 
+如果需要完全离线使用，可以提前把便携版 `node.exe`、`python.exe` 放到读取器目录的 `runtime\` 子目录中，启动脚本会优先使用本地运行时。
+
 ## 命令行用法
+
+以下命令面向开发调试，需要本机已经有 Node.js 24+。普通用户直接双击 `start-reader.bat` 即可。
 
 ```powershell
 node reader.mjs --year 2025 --output native-report.json
