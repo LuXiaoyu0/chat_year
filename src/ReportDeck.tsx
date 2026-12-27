@@ -60,6 +60,7 @@ const SLIDES: SlideDefinition[] = [
 ]
 
 const weekdays = ['周一', '周二', '周三', '周四', '周五', '周六', '周日']
+const MIX_COLORS = ['#ff5b4d', '#ffd84d', '#55e6ff', '#9a7bff', '#ff72c6', '#58f0b1']
 const pad2 = (value: number) => String(value).padStart(2, '0')
 
 const ArrowIcon = ({ left = false }: { left?: boolean }) => (
@@ -350,18 +351,39 @@ const MixSlide = ({
   index: number
 }) => {
   const types = report.typeCounts.slice(0, 6)
-  const maximum = Math.max(1, types[0]?.count ?? 0)
+  const visibleTotal = Math.max(1, types.reduce((sum, item) => sum + item.count, 0))
+  let cursor = 0
+  const segments = types.map((item, index) => {
+    const start = cursor
+    cursor += (item.count / visibleTotal) * 100
+    return `${MIX_COLORS[index % MIX_COLORS.length]} ${start.toFixed(2)}% ${cursor.toFixed(2)}%`
+  })
+  const donutBackground = segments.length > 0
+    ? `conic-gradient(${segments.join(', ')})`
+    : 'rgba(247, 244, 255, 0.12)'
   return (
     <div className="story-slide__inner story-slide__inner--dark">
       <SlideHeader index={index} kicker="MESSAGE MIX" title="聊天不只有文字，还有表情、图片和语音。" />
-      <div className="story-mix-list">
-        {types.map((item, typeIndex) => (
-          <div className="story-mix-row" key={item.type}>
-            <span>{typeLabel(item.type)}</span>
-            <div><i style={{ width: `${Math.max(4, (item.count / maximum) * 100)}%` }} /></div>
-            <strong>{formatNumber(item.count)}</strong>
+      <div className="story-mix-layout">
+        <div className="story-mix-list">
+          {types.map((item, typeIndex) => (
+            <div className="story-mix-row" key={item.type}>
+              <span className="story-mix-name">
+                <i style={{ background: MIX_COLORS[typeIndex % MIX_COLORS.length] }} />
+                {typeLabel(item.type)}
+              </span>
+              <strong>{formatNumber(item.count)}</strong>
+            </div>
+          ))}
+        </div>
+        <div className="story-mix-chart">
+          <div className="story-donut" style={{ background: donutBackground }}>
+            <div className="story-donut__core">
+              <strong>{formatNumber(report.totalMessages)}</strong>
+              <span>条消息</span>
+            </div>
           </div>
-        ))}
+        </div>
       </div>
       <div className="story-group-note">
         <span>DIRECTION CHECK</span>
