@@ -67,11 +67,14 @@ test('separates private friend and group statistics', () => {
     const table = `Msg_${createHash('md5').update('wxid_friend').digest('hex')}`
     const groupName = '123@chatroom'
     const groupTable = `Msg_${createHash('md5').update(groupName).digest('hex')}`
+    const officialName = 'gh_news'
+    const officialTable = `Msg_${createHash('md5').update(officialName).digest('hex')}`
     db.exec('CREATE TABLE Name2Id (user_name TEXT)')
     db.prepare('INSERT INTO Name2Id (rowid, user_name) VALUES (?, ?)').run(1, 'wxid_self')
     db.prepare('INSERT INTO Name2Id (rowid, user_name) VALUES (?, ?)').run(2, 'wxid_friend')
     db.prepare('INSERT INTO Name2Id (rowid, user_name) VALUES (?, ?)').run(3, 'wxid_member')
     db.prepare('INSERT INTO Name2Id (rowid, user_name) VALUES (?, ?)').run(4, groupName)
+    db.prepare('INSERT INTO Name2Id (rowid, user_name) VALUES (?, ?)').run(5, officialName)
     db.exec(`CREATE TABLE ${table} (
       local_id INTEGER,
       local_type INTEGER,
@@ -80,6 +83,13 @@ test('separates private friend and group statistics', () => {
       message_content TEXT
     )`)
     db.exec(`CREATE TABLE ${groupTable} (
+      local_id INTEGER,
+      local_type INTEGER,
+      real_sender_id INTEGER,
+      create_time INTEGER,
+      message_content TEXT
+    )`)
+    db.exec(`CREATE TABLE ${officialTable} (
       local_id INTEGER,
       local_type INTEGER,
       real_sender_id INTEGER,
@@ -105,6 +115,9 @@ test('separates private friend and group statistics', () => {
     db.prepare(`INSERT INTO ${groupTable}
       (local_id, local_type, real_sender_id, create_time, message_content)
       VALUES (?, ?, ?, ?, ?)`).run(3, 1, 99, timestamp + 12, '群里不明')
+    db.prepare(`INSERT INTO ${officialTable}
+      (local_id, local_type, real_sender_id, create_time, message_content)
+      VALUES (?, ?, ?, ?, ?)`).run(1, 1, 5, timestamp + 20, '公众号专属关键词')
     db.close()
 
     const states = new Map()
@@ -122,16 +135,16 @@ test('separates private friend and group statistics', () => {
     )
     const state = states.get(2025)
 
-    assert.equal(state.totalMessages, 6)
-    assert.equal(state.sentMessages, 2)
-    assert.equal(state.receivedMessages, 2)
-    assert.equal(state.unknownDirectionMessages, 2)
+    assert.equal(state.totalMessages, 3)
+    assert.equal(state.sentMessages, 1)
+    assert.equal(state.receivedMessages, 1)
+    assert.equal(state.unknownDirectionMessages, 1)
     assert.deepEqual(state.senderResolutionCounts, {
       resolved: 4,
       unmapped_sender_id: 2,
     })
-    assert.equal(state.sentCharacters, 6)
-    assert.equal(state.receivedCharacters, 6)
+    assert.equal(state.sentCharacters, 3)
+    assert.equal(state.receivedCharacters, 4)
     assert.equal(state.friendMessages, 3)
     assert.equal(state.friendSentMessages, 1)
     assert.equal(state.friendReceivedMessages, 1)
@@ -144,7 +157,9 @@ test('separates private friend and group statistics', () => {
     assert.equal(state.groupDays.size, 1)
     assert.equal(state.groupConversations.size, 1)
     assert.equal(state.groupSpeakers.size, 1)
-    assert.deepEqual([...state.dailyCounts.entries()], [['2025-1-1', 6]])
+    assert.deepEqual([...state.dailyCounts.entries()], [['2025-1-1', 3]])
+    assert.equal(state.keywordMap.has('群里'), false)
+    assert.equal(state.keywordMap.has('公众号'), false)
     assert.deepEqual([...state.monthlyFriendMap.get(1).values()][0], {
       id: createHash('sha256').update('wxid_friend').digest('hex').slice(0, 16),
       name: '小林',
@@ -166,10 +181,11 @@ test('separates private friend and group statistics', () => {
     })
 
     const report = finishReport(state, false)
-    assert.deepEqual(report.peakDay, { date: '2025-1-1', count: 6 })
+    assert.equal(report.totalMessages, 3)
+    assert.deepEqual(report.peakDay, { date: '2025-1-1', count: 3 })
     assert.equal(report.longestStreak, 1)
-    assert.equal(report.sentCharacters, 6)
-    assert.equal(report.receivedCharacters, 6)
+    assert.equal(report.sentCharacters, 3)
+    assert.equal(report.receivedCharacters, 4)
     assert.equal(report.friendMessages, 3)
     assert.equal(report.friendActiveDays, 1)
     assert.equal(report.groupActiveCount, 1)

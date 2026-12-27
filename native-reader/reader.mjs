@@ -28,12 +28,11 @@ import { decryptFile, patchWal, readPage1, verifyKey, SQLITE_HDR, SALT_SIZE } fr
 import {
   classifySender,
   safeErrorMessage,
-  stripGroupPrefix,
 } from './sender-identity.mjs'
 import { contactExcludedTerms, keywordTokens } from './keyword-filter.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
-const NATIVE_FORMAT = 'chat-yearbook-native-v2'
+const NATIVE_FORMAT = 'chat-yearbook-native-v3'
 const ACCOUNT_DIR_RE = /^wxid_.+_[0-9a-f]+$/i
 const MESSAGE_DB_RE = /^message\/message_\d+\.db$/i
 const ZSTD_MAGIC = 0xfd2fb528
@@ -578,6 +577,10 @@ export function readMessageDb(account, keys, rel, contacts, tempDir, years, stat
     for (const { name: table } of tables) {
       const username = tableToUser.get(table)
       if (!username) continue
+      const isGroup = username.endsWith('@chatroom')
+      const isOfficial = username.startsWith('gh_') || username === 'filehelper'
+      if (isOfficial) continue
+
       let rows
       try {
         rows = db.prepare(
@@ -588,9 +591,7 @@ export function readMessageDb(account, keys, rel, contacts, tempDir, years, stat
         throw new Error(`消息表 ${name} 读取失败：${error.message}`)
       }
 
-      const isGroup = username.endsWith('@chatroom')
-      const isOfficial = username.startsWith('gh_') || username === 'filehelper'
-      const conversationType = isGroup ? 'group' : isOfficial ? 'official' : 'direct'
+      const conversationType = isGroup ? 'group' : 'direct'
       const contactLabel = contacts.get(username)?.display || ''
       const conversationLabel = contactLabel || (isGroup ? '' : username)
       for (const row of rows) {
@@ -602,10 +603,7 @@ export function readMessageDb(account, keys, rel, contacts, tempDir, years, stat
 
         const state = states.get(year) || newYearState(year)
         states.set(year, state)
-        state.totalMessages += 1
         const dayKey = localDayKey(date)
-        state.dailyCounts.set(dayKey, (state.dailyCounts.get(dayKey) || 0) + 1)
-        state.conversations.add(username)
 
         const identity = classifySender({
           senderId: row.real_sender_id,
@@ -618,9 +616,6 @@ export function readMessageDb(account, keys, rel, contacts, tempDir, years, stat
         })
         state.senderResolutionCounts[identity.senderStatus] =
           (state.senderResolutionCounts[identity.senderStatus] || 0) + 1
-        if (identity.direction === 'sent') state.sentMessages += 1
-        else if (identity.direction === 'received') state.receivedMessages += 1
-        else state.unknownDirectionMessages += 1
 
         if (isGroup) {
           state.groupMessages += 1
@@ -645,17 +640,21 @@ export function readMessageDb(account, keys, rel, contacts, tempDir, years, stat
           if (identity.direction === 'sent') rank.sent += 1
           else if (identity.direction === 'received') rank.received += 1
           state.groupMap.set(username, rank)
-        }
+        } else {
+          state.totalMessages += 1
+          state.dailyCounts.set(dayKey, (state.dailyCounts.get(dayKey) || 0) + 1)
+          state.conversations.add(username)
+          if (identity.direction === 'sent') state.sentMessages += 1
+          else if (identity.direction === 'received') state.receivedMessages += 1
+          else state.unknownDirectionMessages += 1
 
-        const weekday = (date.getDay() + 6) % 7
-        state.heatmap[weekday][date.getHours()] += 1
+          const weekday = (date.getDay() + 6) % 7
+          state.heatmap[weekday][date.getHours()] += 1
 
-        let text = decodeContent(row.message_content)
-        if (isGroup) text = stripGroupPrefix(text, identity.senderUsername)
-        const kind = typeName(row.local_type, text)
-        state.typeMap.set(kind, (state.typeMap.get(kind) || 0) + 1)
+          const text = decodeContent(row.message_content)
+          const kind = typeName(row.local_type, text)
+          state.typeMap.set(kind, (state.typeMap.get(kind) || 0) + 1)
 
-        if (!isGroup && !isOfficial) {
           state.friendMessages += 1
           state.friendDays.add(dayKey)
           if (identity.direction === 'sent') state.friendSentMessages += 1
@@ -685,16 +684,16 @@ export function readMessageDb(account, keys, rel, contacts, tempDir, years, stat
           if (identity.direction === 'sent') rank.sent += 1
           else if (identity.direction === 'received') rank.received += 1
           state.friendMap.set(username, rank)
-        }
 
-        // 只从文字消息提取关键词，避免把 [图片] 等占位符当成词。
-        if (baseType(row.local_type) === 1) {
-          const characterCount = [...text.replace(/\s/gu, '')].length
-          if (identity.direction === 'sent') state.sentCharacters += characterCount
-          else if (identity.direction === 'received') state.receivedCharacters += characterCount
-          const words = new Set(keywordTokens(text, { excludedTerms }))
-          for (const word of words) {
-            state.keywordMap.set(word, (state.keywordMap.get(word) || 0) + 1)
+          // 主报告只统计好友私聊；关键词也只从这些文字消息提取。
+          if (baseType(row.local_type) === 1) {
+            const characterCount = [...text.replace(/\s/gu, '')].length
+            if (identity.direction === 'sent') state.sentCharacters += characterCount
+            else if (identity.direction === 'received') state.receivedCharacters += characterCount
+            const words = new Set(keywordTokens(text, { excludedTerms }))
+            for (const word of words) {
+              state.keywordMap.set(word, (state.keywordMap.get(word) || 0) + 1)
+            }
           }
         }
       }

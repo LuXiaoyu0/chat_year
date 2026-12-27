@@ -367,7 +367,7 @@ const drawCover = (context: CanvasRenderingContext2D, model: PosterModel) => {
   context.textAlign = 'center'
   context.fillStyle = PALETTE.dim
   context.font = `700 12px ${FONT_NUMBER}`
-  context.fillText('TOTAL MESSAGES / 全年消息', 842, 754)
+  context.fillText('FRIEND MESSAGES / 好友消息', 842, 754)
   context.fillStyle = PALETTE.ink
   context.font = `900 74px ${FONT_NUMBER}`
   context.fillText(formatNumber(model.totalMessages), 842, 844)
@@ -384,7 +384,7 @@ const drawCover = (context: CanvasRenderingContext2D, model: PosterModel) => {
   context.fillText(model.topFriend, BASE, 1046)
   context.fillStyle = 'rgba(247,244,255,0.62)'
   context.font = `700 11px ${FONT_NUMBER}`
-  context.fillText('YEARLY WORD / 年度关键词', BASE, 1114)
+  context.fillText('FRIEND WORD / 好友关键词', BASE, 1114)
   context.fillStyle = PALETTE.yellow
   context.font = `900 30px ${FONT_DISPLAY}`
   context.fillText(model.topKeyword, BASE, 1160)
@@ -408,7 +408,7 @@ const drawOverview = (context: CanvasRenderingContext2D, model: PosterModel) => 
 
   context.fillStyle = PALETTE.cyan
   context.font = `800 16px ${FONT_NUMBER}`
-  context.fillText('TOTAL MESSAGES / 全年消息', BASE, 190)
+  context.fillText('FRIEND MESSAGES / 好友消息', BASE, 190)
   context.fillStyle = PALETTE.ink
   context.font = `900 156px ${FONT_NUMBER}`
   const totalText = formatNumber(model.totalMessages)
@@ -451,7 +451,7 @@ const drawOverview = (context: CanvasRenderingContext2D, model: PosterModel) => 
   context.fillStyle = PALETTE.dim
   context.font = `500 17px ${FONT_BODY}`
   context.fillText(
-    `共 ${formatNumber(model.report.activeConversations)} 个活跃会话 · 方向未知 ${formatNumber(model.report.unknownDirectionMessages)} 条`,
+    `共 ${formatNumber(model.report.activeConversations)} 个活跃好友会话 · 方向未知 ${formatNumber(model.report.unknownDirectionMessages)} 条`,
     BASE,
     1050,
   )
@@ -475,7 +475,7 @@ const drawRhythm = (
 
   context.fillStyle = PALETTE.ink
   context.font = `900 74px ${FONT_DISPLAY}`
-  context.fillText('你的聊天，', BASE, 220)
+  context.fillText('你和好友的聊天，', BASE, 220)
   context.fillStyle = PALETTE.mint
   context.fillText('什么时候最热闹？', BASE, 300)
 
@@ -590,8 +590,8 @@ const drawMilestones = (
 
   const stats = [
     ['最长连续聊天', `${formatNumber(model.report.longestStreak ?? 0)} 天`],
-    ['活跃天数', `${formatNumber(model.activeDays)} 天`],
-    ['群聊消息', `${formatNumber(model.report.groupMessages ?? 0)} 条`],
+    ['私聊活跃天数', `${formatNumber(model.activeDays)} 天`],
+    ['好友消息', `${formatNumber(model.totalMessages)} 条`],
   ]
   stats.forEach(([label, value], index) => {
     const y = 760 + index * 144
@@ -631,7 +631,7 @@ const drawWords = (context: CanvasRenderingContext2D, model: PosterModel) => {
 
   context.fillStyle = 'rgba(247,244,255,0.52)'
   context.font = `700 12px ${FONT_NUMBER}`
-  context.fillText('SENT CHARACTERS / 我发出的文字', BASE, 398)
+  context.fillText('FRIEND CHARACTERS / 我发出的好友文字', BASE, 398)
   context.fillStyle = PALETTE.yellow
   context.font = `900 116px ${FONT_NUMBER}`
   const sentCharacters = formatNumber(model.report.sentCharacters ?? 0)
@@ -643,7 +643,7 @@ const drawWords = (context: CanvasRenderingContext2D, model: PosterModel) => {
 
   context.fillStyle = 'rgba(247,244,255,0.52)'
   context.font = `700 12px ${FONT_NUMBER}`
-  context.fillText('RECEIVED / 收到的文字', BASE, 628)
+  context.fillText('RECEIVED / 好友发来的文字', BASE, 628)
   context.fillStyle = PALETTE.cyan
   context.font = `900 52px ${FONT_NUMBER}`
   const receivedCharacters = formatNumber(model.report.receivedCharacters ?? 0)
@@ -655,7 +655,7 @@ const drawWords = (context: CanvasRenderingContext2D, model: PosterModel) => {
 
   context.fillStyle = PALETTE.ink
   context.font = `900 34px ${FONT_DISPLAY}`
-  context.fillText('年度关键词', BASE, 790)
+  context.fillText('好友年度关键词', BASE, 790)
   const colors = [PALETTE.yellow, PALETTE.cyan, PALETTE.pink, PALETTE.mint, PALETTE.violet]
   const keywords = model.report.keywords.slice(0, 10)
   if (keywords.length === 0) {
@@ -909,7 +909,7 @@ const drawMix = (context: CanvasRenderingContext2D, model: PosterModel) => {
   context.fillText(formatNumber(model.totalMessages), centerX, centerY + 8)
   context.fillStyle = PALETTE.dim
   context.font = `500 14px ${FONT_BODY}`
-  context.fillText('条消息', centerX, centerY + 42)
+  context.fillText('条好友消息', centerX, centerY + 42)
   context.textAlign = 'left'
 
   types.forEach((item, index) => {
@@ -936,8 +936,8 @@ const drawMix = (context: CanvasRenderingContext2D, model: PosterModel) => {
   context.font = `900 30px ${FONT_DISPLAY}`
   context.fillText(
     model.report.unknownDirectionMessages > 0
-      ? `${formatNumber(model.report.unknownDirectionMessages)} 条消息方向未知`
-      : '所有消息方向已识别',
+      ? `${formatNumber(model.report.unknownDirectionMessages)} 条好友消息方向未知`
+      : '所有好友消息方向已识别',
     BASE,
     1164,
   )
@@ -1001,7 +1001,7 @@ const drawClosing = (context: CanvasRenderingContext2D, model: PosterModel) => {
   context.fillText(model.topFriend, BASE, 706)
   context.fillStyle = PALETTE.dim
   context.font = `700 12px ${FONT_NUMBER}`
-  context.fillText('WORD / 年度关键词', BASE, 790)
+  context.fillText('WORD / 好友年度关键词', BASE, 790)
   context.fillStyle = PALETTE.yellow
   context.font = `900 42px ${FONT_DISPLAY}`
   context.fillText(model.topKeyword, BASE, 846)

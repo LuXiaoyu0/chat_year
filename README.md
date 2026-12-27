@@ -23,8 +23,9 @@
 
 - 直接支持 Windows 微信 4.x 原生数据库
 - 自动识别微信数据目录和最近活跃账号
-- 统计消息总数、收发数、活跃天数、会话数、单聊好友数
-- 生成星期 × 小时热力图、消息类型、好友排行和年度关键词
+- 主报告只统计好友私聊，并忽略公众号和文件传输助手
+- 统计好友消息总数、收发数、活跃天数、单聊好友数
+- 生成好友私聊的星期 × 小时热力图、消息类型、好友排行和年度关键词
 - 生成峰值日、最长连续聊天、文字字数、群聊消息和月度好友
 - 导入一份或多份 `native-report.json`
 - 支持多账号、多年份
@@ -155,7 +156,7 @@ Compress-Archive -Force `
 
 ```json
 {
-  "format": "chat-yearbook-native-v2",
+  "format": "chat-yearbook-native-v3",
   "account_id": "16-char-hash",
   "account_label": "我的微信",
   "generated_at": "2026-12-08T00:00:00.000Z",
@@ -166,9 +167,9 @@ Compress-Archive -Force `
   "reports": [
     {
       "year": 2025,
-      "totalMessages": 120,
-      "sentMessages": 45,
-      "receivedMessages": 75,
+      "totalMessages": 100,
+      "sentMessages": 40,
+      "receivedMessages": 60,
       "unknownDirectionMessages": 0,
       "senderResolutionCounts": {
         "resolved": 120
@@ -203,8 +204,8 @@ Compress-Archive -Force `
           "count": 50
         }
       ],
-      "activeDays": 32,
-      "activeConversations": 7,
+      "activeDays": 20,
+      "activeConversations": 3,
       "directFriendCount": 3,
       "heatmap": [[0]],
       "typeCounts": [],
@@ -215,7 +216,7 @@ Compress-Archive -Force `
 }
 ```
 
-`heatmap` 必须是 `7 × 24` 数组。`data_quality` 和 `senderResolutionCounts` 用于标记身份映射和数据库读取质量；示例中的数字均为合成数据，仅说明格式。
+`heatmap` 必须是 `7 × 24` 数组。`totalMessages`、收发数、热力图、类型、关键词和好友排行均只统计好友私聊；群聊消息只进入 `group*` 和 `topGroups` 字段；公众号及文件传输助手消息不会进入报告。`data_quality` 和 `senderResolutionCounts` 用于标记身份映射和数据库读取质量；示例中的数字均为合成数据，仅说明格式。
 
 ## 验证
 

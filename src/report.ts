@@ -150,9 +150,10 @@ type RawRecord = Record<string, unknown>
 export const NATIVE_REPORT_FORMATS = [
   'chat-yearbook-native-v1',
   'chat-yearbook-native-v2',
+  'chat-yearbook-native-v3',
 ] as const
 
-export const NATIVE_REPORT_FORMAT = NATIVE_REPORT_FORMATS[1]
+export const NATIVE_REPORT_FORMAT = NATIVE_REPORT_FORMATS[2]
 
 const stopWords = new Set([
   '我们',
@@ -582,11 +583,18 @@ export const buildDataset = (files: TextFile[]): Dataset => {
       }
 
       const root = asRecord(raw)
+      const sourceFormat = asString(root.format)
       if (NATIVE_REPORT_FORMATS.includes(
-        asString(root.format) as typeof NATIVE_REPORT_FORMATS[number],
+        sourceFormat as typeof NATIVE_REPORT_FORMATS[number],
       )) {
         const parsed = parseNativeReport(file.name, file.content)
         parsedFiles += 1
+        if (sourceFormat !== NATIVE_REPORT_FORMAT) {
+          warnings.push({
+            file: file.name,
+            message: '这是旧版统计口径，可能包含群聊和公众号消息；请用最新版读取器重新生成',
+          })
+        }
 
         for (const failure of parsed.dataQuality?.failedMessageDbs ?? []) {
           warnings.push({
@@ -656,6 +664,7 @@ export const buildDataset = (files: TextFile[]): Dataset => {
     label: string
   }>()
   for (const item of messages) {
+    if (item.conversationType !== 'direct') continue
     const account = accountMap.get(item.accountId) ?? {
       years: new Set<number>(),
       count: 0,
@@ -699,6 +708,9 @@ export const buildDataset = (files: TextFile[]): Dataset => {
 }
 
 export const getOverview = (dataset: Dataset): DatasetOverview => {
+  const directMessages = dataset.messages.filter(
+    (item) => item.conversationType === 'direct',
+  )
   const precomputedMessageCount = dataset.precomputedReports.reduce(
     (total, account) => total
       + account.reports.reduce((sum, report) => sum + report.totalMessages, 0),
@@ -715,9 +727,9 @@ export const getOverview = (dataset: Dataset): DatasetOverview => {
     warnings: dataset.warnings,
     parsedFiles: dataset.parsedFiles,
     totalFiles: dataset.totalFiles,
-    messageCount: dataset.messages.length + precomputedMessageCount,
+    messageCount: directMessages.length + precomputedMessageCount,
     conversationCount: new Set(
-      dataset.messages.map((item) => item.accountId + '\u0000' + item.conversationId),
+      directMessages.map((item) => item.accountId + '\u0000' + item.conversationId),
     ).size + precomputedConversationCount,
   }
 }
@@ -801,28 +813,44 @@ export const analyzeYear = (
   const heatmap = Array.from({ length: 7 }, () => Array<number>(24).fill(0))
   const typeMap = new Map<string, number>()
   const friendMap = new Map<string, FriendRank>()
+  const groupMap = new Map<string, FriendRank>()
+  const groupDays = new Set<string>()
+  const groupConversations = new Set<string>()
+  const groupSpeakers = new Set<string>()
+  const directMessages: ImportedMessage[] = []
+  let friendMessages = 0
+  let friendSentMessages = 0
+  let friendReceivedMessages = 0
+  let friendUnknownDirectionMessages = 0
+  let groupMessages = 0
+  let groupSentMessages = 0
+  let groupReceivedMessages = 0
+  let groupUnknownDirectionMessages = 0
+  let sentCharacters = 0
+  let receivedCharacters = 0
   let sentMessages = 0
   let receivedMessages = 0
   let unknownDirectionMessages = 0
 
   for (const item of messages) {
+    if (item.conversationType === 'official' || item.conversationType === 'system') continue
+
     const date = new Date(item.timestamp)
-    days.add(localDayKey(item.timestamp))
-    conversations.add(item.conversationId)
+    const day = localDayKey(item.timestamp)
 
-    if (item.direction === 2) sentMessages += 1
-    else if (item.direction === 1) receivedMessages += 1
-    else unknownDirectionMessages += 1
+    if (item.conversationType === 'group') {
+      groupMessages += 1
+      groupDays.add(day)
+      groupConversations.add(item.conversationId)
+      if (item.direction === 2) groupSentMessages += 1
+      else if (item.direction === 1) {
+        groupReceivedMessages += 1
+        if (item.senderName && item.senderName !== '我') {
+          groupSpeakers.add(item.senderName)
+        }
+      } else groupUnknownDirectionMessages += 1
 
-    const weekday = (date.getDay() + 6) % 7
-    heatmap[weekday][date.getHours()] += 1
-
-    const type = messageType(item)
-    typeMap.set(type, (typeMap.get(type) ?? 0) + 1)
-
-    if (item.conversationType === 'direct') {
-      friends.add(item.conversationId)
-      const rank = friendMap.get(item.conversationId) ?? {
+      const rank = groupMap.get(item.conversationId) ?? {
         id: item.conversationId,
         name: item.conversationName,
         count: 0,
@@ -832,8 +860,49 @@ export const analyzeYear = (
       rank.count += 1
       if (item.direction === 2) rank.sent += 1
       if (item.direction === 1) rank.received += 1
-      friendMap.set(item.conversationId, rank)
+      groupMap.set(item.conversationId, rank)
+      continue
     }
+
+    days.add(day)
+    conversations.add(item.conversationId)
+    friends.add(item.conversationId)
+    directMessages.push(item)
+    friendMessages += 1
+    if (item.direction === 2) {
+      sentMessages += 1
+      friendSentMessages += 1
+    } else if (item.direction === 1) {
+      receivedMessages += 1
+      friendReceivedMessages += 1
+    } else {
+      unknownDirectionMessages += 1
+      friendUnknownDirectionMessages += 1
+    }
+
+    const isTextMessage = item.category === 'text' || item.kind === 'text'
+    if (isTextMessage) {
+      const characterCount = [...item.text.replace(/\s/gu, '')].length
+      if (item.direction === 2) sentCharacters += characterCount
+      if (item.direction === 1) receivedCharacters += characterCount
+    }
+    const weekday = (date.getDay() + 6) % 7
+    heatmap[weekday][date.getHours()] += 1
+
+    const type = messageType(item)
+    typeMap.set(type, (typeMap.get(type) ?? 0) + 1)
+
+    const rank = friendMap.get(item.conversationId) ?? {
+      id: item.conversationId,
+      name: item.conversationName,
+      count: 0,
+      sent: 0,
+      received: 0,
+    }
+    rank.count += 1
+    if (item.direction === 2) rank.sent += 1
+    if (item.direction === 1) rank.received += 1
+    friendMap.set(item.conversationId, rank)
   }
 
   const typeCounts = [...typeMap.entries()]
@@ -843,10 +912,13 @@ export const analyzeYear = (
   const topFriends = [...friendMap.values()]
     .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'zh-CN'))
     .slice(0, 8)
+  const topGroups = [...groupMap.values()]
+    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'zh-CN'))
+    .slice(0, 8)
 
   return {
     year,
-    totalMessages: messages.length,
+    totalMessages: friendMessages,
     sentMessages,
     receivedMessages,
     unknownDirectionMessages,
@@ -856,6 +928,21 @@ export const analyzeYear = (
     heatmap,
     typeCounts,
     topFriends,
-    keywords: extractKeywords(messages),
+    keywords: extractKeywords(directMessages),
+    sentCharacters,
+    receivedCharacters,
+    friendMessages,
+    friendSentMessages,
+    friendReceivedMessages,
+    friendUnknownDirectionMessages,
+    friendActiveDays: days.size,
+    groupMessages,
+    groupSentMessages,
+    groupReceivedMessages,
+    groupUnknownDirectionMessages,
+    groupActiveDays: groupDays.size,
+    groupActiveCount: groupConversations.size,
+    groupActiveSpeakers: groupSpeakers.size,
+    topGroups,
   }
 }

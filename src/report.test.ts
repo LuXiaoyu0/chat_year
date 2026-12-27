@@ -180,13 +180,13 @@ describe('analyzeYear', () => {
     {
       name: 'group.json',
       content: conversationFile('wxid_me', '123@chatroom', '项目群', [
-        message('g1', at(2025, 1, 8, 12), 1, '收到收到'),
+        message('g1', at(2025, 1, 8, 12), 1, '群聊专属关键词'),
       ]),
     },
     {
       name: 'official.json',
       content: conversationFile('wxid_me', 'gh_1', '公众号', [
-        message('o1', at(2025, 1, 8, 13), 1, '新闻'),
+        message('o1', at(2025, 1, 8, 13), 1, '公众号专属关键词'),
       ]),
     },
   ])
@@ -196,21 +196,26 @@ describe('analyzeYear', () => {
   it('calculates the selected year, directions and activity totals', () => {
     expect(report).toMatchObject({
       year: 2025,
-      totalMessages: 5,
+      totalMessages: 3,
       sentMessages: 2,
-      receivedMessages: 3,
+      receivedMessages: 1,
       unknownDirectionMessages: 0,
-      activeDays: 3,
-      activeConversations: 3,
+      activeDays: 2,
+      activeConversations: 1,
       directFriendCount: 1,
+      friendMessages: 3,
+      groupMessages: 1,
+      groupSentMessages: 0,
+      groupReceivedMessages: 1,
+      groupUnknownDirectionMessages: 0,
     })
   })
 
-  it('builds a Monday-first weekday and hour heatmap', () => {
+  it('builds a Monday-first weekday and hour heatmap from friend chats only', () => {
     expect(report.heatmap[0][9]).toBe(1)
     expect(report.heatmap[0][10]).toBe(1)
     expect(report.heatmap[1][23]).toBe(1)
-    expect(report.heatmap[2][12]).toBe(1)
+    expect(report.heatmap[2][12]).toBe(0)
   })
 
   it('ranks direct friends but excludes group and official chats', () => {
@@ -219,9 +224,27 @@ describe('analyzeYear', () => {
     ])
   })
 
-  it('counts message categories without turning placeholders into keywords', () => {
-    expect(report.typeCounts.find((item) => item.type === 'text')?.count).toBe(5)
+  it('keeps group activity separate and ignores official account messages', () => {
+    expect(report).toMatchObject({
+      groupActiveDays: 1,
+      groupActiveCount: 1,
+      groupActiveSpeakers: 1,
+      topGroups: [{
+        id: '123@chatroom',
+        name: '项目群',
+        count: 1,
+        sent: 0,
+        received: 1,
+      }],
+    })
+  })
+
+  it('counts friend message categories without turning placeholders into keywords', () => {
+    expect(report.typeCounts.find((item) => item.type === 'text')?.count).toBe(3)
     expect(report.keywords.map((item) => item.word)).not.toContain('图片')
     expect(report.keywords.map((item) => item.word)).not.toContain('example')
+    expect(report.keywords.map((item) => item.word)).not.toContain('群聊')
+    expect(report.keywords.map((item) => item.word)).not.toContain('专属')
+    expect(report.keywords.map((item) => item.word)).not.toContain('公众号')
   })
 })

@@ -31,7 +31,7 @@ export const formatNumber = (value: number): string =>
 
 export const formatDataQualityNote = (report: YearReport): string | null => {
   if (report.unknownDirectionMessages <= 0) return null
-  return `有 ${formatNumber(report.unknownDirectionMessages)} 条消息方向未知，未计入发送或接收。`
+  return `有 ${formatNumber(report.unknownDirectionMessages)} 条好友消息方向未知，未计入发送或接收。`
 }
 
 export const formatPeakDay = (peakDay: PeakDay | null | undefined): string => {
@@ -60,7 +60,7 @@ export const buildReportStory = (report: YearReport): string => {
   const peak = getHeatmapPeak(report.heatmap)
 
   if (topFriend) parts.push(`你和「${topFriend.name}」聊得最多`)
-  if (keyword) parts.push(`「${keyword.word}」反复出现在对话里`)
+  if (keyword) parts.push(`「${keyword.word}」反复出现在好友对话里`)
   if (peak.count > 0) {
     parts.push(`最活跃的时刻是${weekdayNames[peak.weekday]} ${formatHour(peak.hour)}`)
   }

@@ -334,7 +334,7 @@ const KeywordCloud = ({ report }: { report: YearReport }) => {
       <div className="panel-heading">
         <div>
           <span className="eyebrow">YEARLY WORDS</span>
-          <h2>年度关键词</h2>
+          <h2>好友年度关键词</h2>
         </div>
       </div>
       {report.keywords.length === 0 ? (
@@ -423,7 +423,7 @@ const ReportView = ({
           <p>{story}</p>
         </div>
         <div className="report-hero__total">
-          <span>全年消息</span>
+          <span>好友消息</span>
           <strong><NumberValue value={report.totalMessages} /></strong>
           <small>条</small>
         </div>
@@ -437,28 +437,28 @@ const ReportView = ({
         <Metric
           eyebrow="SENT"
           value={<NumberValue value={report.sentMessages} />}
-          note={`占全部消息 ${Math.round((report.sentMessages / Math.max(1, report.totalMessages)) * 100)}%`}
+          note={`占好友消息 ${Math.round((report.sentMessages / Math.max(1, report.totalMessages)) * 100)}%`}
           accent
         />
         <Metric
           eyebrow="RECEIVED"
           value={<NumberValue value={report.receivedMessages} />}
-          note="别人发来的消息"
+          note="好友发来的消息"
         />
         <Metric
           eyebrow="ACTIVE DAYS"
           value={<NumberValue value={report.activeDays} />}
-          note="有聊天记录的日子"
+          note="和好友有聊天的日子"
         />
         <Metric
           eyebrow="FRIENDS"
           value={<NumberValue value={report.directFriendCount} />}
-          note={`共 ${formatNumber(report.activeConversations)} 个活跃会话`}
+          note={`共 ${formatNumber(report.activeConversations)} 个活跃好友私聊`}
         />
         <Metric
           eyebrow="PEAK TIME"
           value={peakText}
-          note={`${formatNumber(peak.count)} 条消息的年度高峰`}
+          note={`${formatNumber(peak.count)} 条好友消息的年度高峰`}
         />
       </section>
 
@@ -489,7 +489,6 @@ const YearHighlights = ({ report }: { report: YearReport }) => {
     || report.longestStreak !== undefined
     || report.sentCharacters !== undefined
     || report.receivedCharacters !== undefined
-    || report.groupMessages !== undefined
     || (report.monthlyTopFriends?.length ?? 0) > 0
   if (!hasHighlights) return null
 
@@ -501,7 +500,7 @@ const YearHighlights = ({ report }: { report: YearReport }) => {
           <span className="eyebrow">YEAR IN DETAIL</span>
           <h2>这一年的几个小坐标</h2>
         </div>
-        <p>从日期、文字和群聊里留下的痕迹</p>
+        <p>从好友私聊的日期和文字里留下的痕迹</p>
       </div>
 
       <div className="highlight-stats">
@@ -522,8 +521,8 @@ const YearHighlights = ({ report }: { report: YearReport }) => {
           <strong>{formatNumber(report.receivedCharacters ?? 0)} 字</strong>
         </div>
         <div>
-          <span>群聊消息</span>
-          <strong>{formatNumber(report.groupMessages ?? 0)} 条</strong>
+          <span>好友消息</span>
+          <strong>{formatNumber(report.totalMessages)} 条</strong>
         </div>
       </div>
 

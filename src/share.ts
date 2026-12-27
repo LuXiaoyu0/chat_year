@@ -34,7 +34,7 @@ export const decodeReportFromUrl = (value: string): YearReport => {
   }
 
   const parsed = parseNativeReport('分享链接', JSON.stringify({
-    format: 'chat-yearbook-native-v2',
+    format: 'chat-yearbook-native-v3',
     account_id: 'shared-report',
     account_label: '分享报告',
     generated_at: '',

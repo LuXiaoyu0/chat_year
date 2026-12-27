@@ -111,7 +111,7 @@ const CoverSlide = ({
         <p>{story}</p>
       </div>
       <div className="story-cover__total">
-        <span>全年消息</span>
+        <span>好友消息</span>
         <strong>{formatNumber(report.totalMessages)}</strong>
         <small>条消息</small>
       </div>
@@ -126,16 +126,16 @@ const CoverSlide = ({
 
 const OverviewSlide = ({ report }: { report: YearReport }) => (
   <div className="story-slide__inner">
-    <SlideHeader index={2} kicker="OVERVIEW" title="这一年，你在微信里留下了多少痕迹？" />
+    <SlideHeader index={2} kicker="OVERVIEW" title="这一年，你和好友聊了多少？" />
     <div className="story-overview-grid">
-      <StoryStat label="发出消息" value={formatNumber(report.sentMessages)} note="我按下发送的那些时刻" accent />
-      <StoryStat label="收到消息" value={formatNumber(report.receivedMessages)} note="别人发来的回应" />
-      <StoryStat label="活跃天数" value={formatNumber(report.activeDays)} note="有聊天记录的日子" />
-      <StoryStat label="单聊好友" value={formatNumber(report.directFriendCount)} note={`共 ${formatNumber(report.activeConversations)} 个活跃会话`} />
+      <StoryStat label="发给好友" value={formatNumber(report.sentMessages)} note="只统计好友私聊" accent />
+      <StoryStat label="好友回复" value={formatNumber(report.receivedMessages)} note="从好友对话框传来" />
+      <StoryStat label="私聊活跃" value={formatNumber(report.activeDays)} note="和好友有聊天的日子" />
+      <StoryStat label="单聊好友" value={formatNumber(report.directFriendCount)} note="不含群聊和公众号" />
     </div>
     <div className="story-callout">
       <span>CHAT RHYTHM</span>
-      <strong>每一句发送，都是某个时刻的你。</strong>
+      <strong>主报告只看好友私聊，群聊单独成页。</strong>
     </div>
   </div>
 )
@@ -151,7 +151,7 @@ const RhythmSlide = ({
   const maximum = Math.max(1, ...report.heatmap.flat())
   return (
     <div className="story-slide__inner story-slide__inner--dark">
-      <SlideHeader index={index} kicker="RHYTHM" title="你的聊天，什么时候最热闹？" />
+      <SlideHeader index={index} kicker="RHYTHM" title="你和好友，什么时候最常聊天？" />
       <div className="story-rhythm-layout">
         <div className="story-heatmap-wrap">
           <div className="story-heatmap__hours" aria-hidden="true">
@@ -179,9 +179,9 @@ const RhythmSlide = ({
           </div>
         </div>
         <aside className="story-rhythm-note">
-          <span>年度高峰</span>
+          <span>好友私聊高峰</span>
           <strong>{peak.count > 0 ? `${weekdays[peak.weekday]} ${formatHour(peak.hour)}` : '暂无'}</strong>
-          <p>{formatNumber(peak.count)} 条消息在这里相遇。</p>
+          <p>{formatNumber(peak.count)} 条好友消息在这里相遇。</p>
           <div className="story-rhythm-line" />
           <small>颜色越亮，说明那个时刻的你越想说话。</small>
         </aside>
@@ -202,8 +202,8 @@ const MilestonesSlide = ({
     <div className="story-milestone-grid">
       <StoryStat label="最热闹的一天" value={formatPeakDay(report.peakDay)} note="消息密度最高的一天" accent />
       <StoryStat label="最长连续聊天" value={`${formatNumber(report.longestStreak ?? 0)} 天`} note="几乎每天都有消息" />
-      <StoryStat label="活跃天数" value={`${formatNumber(report.activeDays)} 天`} note="一年里亮起过的聊天窗口" />
-      <StoryStat label="群聊消息" value={`${formatNumber(report.groupMessages ?? 0)} 条`} note="群里的热闹也被记下" />
+      <StoryStat label="私聊活跃天数" value={`${formatNumber(report.activeDays)} 天`} note="一年里亮起过的好友窗口" />
+      <StoryStat label="好友消息" value={`${formatNumber(report.totalMessages)} 条`} note="不含群聊和公众号" />
     </div>
     <p className="story-slide-note">日子会被翻过去，聊天会把它留下来。</p>
   </div>
@@ -219,10 +219,10 @@ const WordsSlide = ({
   const maximum = Math.max(1, report.keywords[0]?.count ?? 0)
   return (
     <div className="story-slide__inner story-slide__inner--paper">
-      <SlideHeader index={index} kicker="WORDS" title="说过的话，原来有这么多。" />
+      <SlideHeader index={index} kicker="WORDS" title="和好友说过的话，原来有这么多。" />
       <div className="story-word-stats">
-        <StoryStat label="我发出的文字" value={`${formatNumber(report.sentCharacters ?? 0)} 字`} note="不含空格和占位符" accent />
-        <StoryStat label="收到的文字" value={`${formatNumber(report.receivedCharacters ?? 0)} 字`} note="从对话框另一端传来" />
+        <StoryStat label="我发出的文字" value={`${formatNumber(report.sentCharacters ?? 0)} 字`} note="好友私聊，不含空格和占位符" accent />
+        <StoryStat label="收到的文字" value={`${formatNumber(report.receivedCharacters ?? 0)} 字`} note="好友发来的文字" />
       </div>
       <div className="story-keyword-cloud">
         {report.keywords.length > 0 ? report.keywords.slice(0, 12).map((item, keywordIndex) => (
@@ -363,7 +363,7 @@ const MixSlide = ({
     : 'rgba(247, 244, 255, 0.12)'
   return (
     <div className="story-slide__inner story-slide__inner--dark">
-      <SlideHeader index={index} kicker="MESSAGE MIX" title="聊天不只有文字，还有表情、图片和语音。" />
+      <SlideHeader index={index} kicker="MESSAGE MIX" title="好友聊天不只有文字，还有表情、图片和语音。" />
       <div className="story-mix-layout">
         <div className="story-mix-list">
           {types.map((item, typeIndex) => (
@@ -380,7 +380,7 @@ const MixSlide = ({
           <div className="story-donut" style={{ background: donutBackground }}>
             <div className="story-donut__core">
               <strong>{formatNumber(report.totalMessages)}</strong>
-              <span>条消息</span>
+              <span>条好友消息</span>
             </div>
           </div>
         </div>
@@ -388,8 +388,8 @@ const MixSlide = ({
       <div className="story-group-note">
         <span>DIRECTION CHECK</span>
         <strong>{report.unknownDirectionMessages > 0
-          ? `${formatNumber(report.unknownDirectionMessages)} 条方向未知`
-          : '所有消息方向已识别'}</strong>
+          ? `${formatNumber(report.unknownDirectionMessages)} 条好友消息方向未知`
+          : '所有好友消息方向已识别'}</strong>
       </div>
     </div>
   )
