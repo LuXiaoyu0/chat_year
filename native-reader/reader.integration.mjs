@@ -200,3 +200,65 @@ test('separates private friend and group statistics', () => {
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+test('keeps form noise and contact names out while deduplicating each message', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'chat-yearbook-reader-test-'))
+  const messageDir = join(dir, 'message')
+  mkdirSync(messageDir)
+  const dbPath = join(messageDir, 'message_0.db')
+  const db = new DatabaseSync(dbPath)
+
+  try {
+    const table = `Msg_${createHash('md5').update('wxid_friend').digest('hex')}`
+    db.exec('CREATE TABLE Name2Id (user_name TEXT)')
+    db.prepare('INSERT INTO Name2Id (rowid, user_name) VALUES (?, ?)').run(1, 'wxid_self')
+    db.prepare('INSERT INTO Name2Id (rowid, user_name) VALUES (?, ?)').run(2, 'wxid_friend')
+    db.exec(`CREATE TABLE ${table} (
+      local_id INTEGER,
+      local_type INTEGER,
+      real_sender_id INTEGER,
+      create_time INTEGER,
+      message_content TEXT
+    )`)
+    const timestamp = Math.floor(Date.UTC(2025, 0, 1, 12) / 1000)
+    const insert = db.prepare(`INSERT INTO ${table}
+      (local_id, local_type, real_sender_id, create_time, message_content)
+      VALUES (?, ?, ?, ?, ?)`)
+    insert.run(
+      1,
+      1,
+      2,
+      timestamp,
+      '填写请假 姓名 时间 品晶 王思 若楠 白雨 甜甜 福利',
+    )
+    insert.run(2, 1, 2, timestamp + 1, '王思若楠做了实验，实验实验论文')
+    insert.run(3, 1, 2, timestamp + 2, '实验')
+    db.close()
+
+    const states = new Map()
+    readMessageDb(
+      { dbDir: dir, accountId: 'wxid_self' },
+      {},
+      'message/message_0.db',
+      new Map([
+        ['wxid_friend', { display: '王思若楠' }],
+      ]),
+      dir,
+      new Set([2025]),
+      states,
+    )
+
+    const keywordMap = states.get(2025).keywordMap
+    assert.equal(keywordMap.get('实验'), 2)
+    assert.equal(keywordMap.get('论文'), 1)
+    for (const rejected of [
+      '填写', '请假', '姓名', '时间', '福利',
+      '品晶', '王思', '若楠', '白雨', '甜甜',
+    ]) {
+      assert.equal(keywordMap.has(rejected), false, `不应统计关键词：${rejected}`)
+    }
+  } finally {
+    if (db.isOpen) db.close()
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

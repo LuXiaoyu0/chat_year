@@ -30,7 +30,7 @@ import {
   safeErrorMessage,
   stripGroupPrefix,
 } from './sender-identity.mjs'
-import { keywordTokens } from './keyword-filter.mjs'
+import { contactExcludedTerms, keywordTokens } from './keyword-filter.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const NATIVE_FORMAT = 'chat-yearbook-native-v2'
@@ -561,6 +561,7 @@ function localDayKey(date) {
 export function readMessageDb(account, keys, rel, contacts, tempDir, years, states) {
   const path = decryptToTemp(account, keys, rel, tempDir)
   const md5 = (value) => createHash('md5').update(value, 'utf8').digest('hex')
+  const excludedTerms = contactExcludedTerms(contacts)
   withDb(path, (db) => {
     const senderMapResult = readSenderMap(db)
     const tableToUser = new Map()
@@ -691,7 +692,8 @@ export function readMessageDb(account, keys, rel, contacts, tempDir, years, stat
           const characterCount = [...text.replace(/\s/gu, '')].length
           if (identity.direction === 'sent') state.sentCharacters += characterCount
           else if (identity.direction === 'received') state.receivedCharacters += characterCount
-          for (const word of keywordTokens(text)) {
+          const words = new Set(keywordTokens(text, { excludedTerms }))
+          for (const word of words) {
             state.keywordMap.set(word, (state.keywordMap.get(word) || 0) + 1)
           }
         }

@@ -113,4 +113,41 @@ describe('keywordTokens', () => {
     expect(words).not.toContain('不是')
     expect(words).not.toContain('没有')
   })
+
+  it('drops low-value form and administrative words without hiding real topics', () => {
+    const words = keywordTokens('福利 实验')
+
+    expect(words).toEqual(['实验'])
+  })
+
+  it('ignores an entire annual-report keyword extraction for a form template', () => {
+    const words = keywordTokens(
+      '填写请假 姓名 时间 品晶 王思 若楠 白雨 甜甜 福利',
+    )
+
+    expect(words).toEqual([])
+  })
+
+  it('keeps real topics in a normal sentence that mentions two administrative words', () => {
+    const words = keywordTokens('姓名只是代号，时间会证明实验有价值')
+
+    expect(words).toContain('实验')
+  })
+
+  it('ignores a roster made only of short Chinese names', () => {
+    const words = keywordTokens('品晶 王思 若楠 白雨 甜甜')
+
+    expect(words).toEqual([])
+  })
+
+  it('removes excluded contact names while keeping the surrounding topic', () => {
+    const words = keywordTokens('王思若楠做了实验', {
+      excludedTerms: new Set(['王思若楠']),
+    })
+
+    expect(words).toContain('实验')
+    expect(words).not.toContain('王思')
+    expect(words).not.toContain('若楠')
+    expect(words).not.toContain('王思若楠')
+  })
 })

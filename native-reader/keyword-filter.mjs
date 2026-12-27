@@ -9,16 +9,80 @@ const stopWords = new Set([
   '不是', '没有', '不能', '不会', '不要', '不用', '是不是', '有没有',
   '今天', '明天', '昨天', '当时', '之后', '之前', '以后', '以前',
   '感觉', '真的', '好的', '谢谢', '没事', '知道', '觉得', '继续',
+  '做了', '来说', '来看', '的话', '一下儿',
   '一个', '一份', '一些', '一种', '一次', '一下', '一点', '一起',
   '一直', '一样', '一边', '一边儿', '一会儿', '有点', '有些',
   '哈哈', '哈哈哈', '哈哈哈哈哈',
+  '填写', '请假', '姓名', '时间', '日期', '事由', '备注', '提交',
+  '表格', '名单', '接龙', '报名', '登记', '通知', '公告', '福利',
+  '信息', '手机', '电话', '学号', '班级', '学院', '专业', '部门',
+  '地点', '地址', '联系人', '方式', '截止', '统计', '收集', '汇总',
+  '确认', '收到', '请假单', '请假条', '报名表', '登记表',
 ])
+
+const formMarkers = [
+  '填写', '请假', '姓名', '时间', '日期', '事由', '备注', '提交',
+  '表格', '名单', '接龙', '报名', '登记', '学号', '班级', '学院',
+  '专业', '部门', '电话', '手机', '地点', '地址', '截止', '统计',
+  '收集', '汇总', '请假单', '请假条', '报名表', '登记表',
+]
 
 const measureWordPattern =
   /^[一二三四五六七八九十百千万亿两数几每各某]?(?:个|份|张|条|只|件|次|下|点|套|批|位|名|台|本|段|场|双|对|些|种|样|边|面|里|处|回|遍|趟|杯|碗|箱|包|袋|盒|瓶|支|根|棵|片|块|把|辆|架|座|间|层|页|行|句|声|步|岁|年|月|天|周|日|小时|分钟)$/u
 
 const demonstrativePattern =
   /^(?:这|那|哪|每|各|某|其|另)(?:个|份|张|条|只|件|次|些|种|样|边|面|里|时|回|天|年|月|周|日)$/u
+
+function normalizedTerm(value) {
+  return cleanKeywordText(value).toLowerCase()
+}
+
+function isFormOrRosterText(text) {
+  const raw = String(text || '').trim()
+  if (!raw) return false
+
+  const markerCount = formMarkers.filter((marker) => raw.includes(marker)).length
+  if (markerCount >= 3) return true
+
+  const items = cleanKeywordText(raw)
+    .split(/\s+/u)
+    .map((item) => item.trim())
+    .filter(Boolean)
+  if (items.length < 4) return false
+  return items.every((item) => /^[\p{Script=Han}]{2,4}$/u.test(item))
+}
+
+function removeExcludedTerms(text, excludedTerms) {
+  if (!excludedTerms) return text
+  const terms = [...excludedTerms]
+    .map(normalizedTerm)
+    .filter((term) => term.length >= 2)
+    .sort((a, b) => b.length - a.length)
+  let result = text.toLowerCase()
+  for (const term of terms) {
+    if (result.includes(term)) result = result.split(term).join(' ')
+  }
+  return result
+}
+
+export function contactExcludedTerms(contacts) {
+  const terms = new Set()
+  if (!contacts) return terms
+  for (const [username, contact] of contacts) {
+    if (
+      !username
+      || username.endsWith('@chatroom')
+      || username.startsWith('gh_')
+      || username === 'filehelper'
+    ) continue
+    for (const value of [contact?.display, contact?.remark, contact?.nick]) {
+      const term = normalizedTerm(value)
+      if (term.length < 2 || /^wxid_/iu.test(term)) continue
+      terms.add(term)
+    }
+  }
+  return terms
+}
 
 export function cleanKeywordText(text) {
   if (!text || text.includes('<')) return ''
@@ -32,8 +96,12 @@ export function cleanKeywordText(text) {
     .trim()
 }
 
-export function keywordTokens(text) {
-  const cleaned = cleanKeywordText(text)
+export function keywordTokens(text, options = {}) {
+  if (isFormOrRosterText(text)) return []
+  const cleaned = removeExcludedTerms(
+    cleanKeywordText(text),
+    options.excludedTerms,
+  )
   if (!cleaned) return []
   const words = typeof Intl.Segmenter === 'function'
     ? [...new Intl.Segmenter('zh-CN', { granularity: 'word' }).segment(cleaned)]
