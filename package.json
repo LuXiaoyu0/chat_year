@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
+    "check:public": "node scripts/check-public-files.mjs",
     "test": "vitest run && node --test native-reader/reader.integration.mjs",
     "test:watch": "vitest",
     "preview": "vite preview"

@@ -1,5 +1,16 @@
 import { parseNativeReport, type YearReport } from './report'
 
+export const consumeSharedReportParam = (
+  hash: string,
+  replaceState: (cleanUrl: string) => void,
+  cleanUrl: string,
+): string | null => {
+  const encoded = new URLSearchParams(hash.replace(/^#/, '')).get('report')
+  if (!encoded) return null
+  replaceState(cleanUrl)
+  return encoded
+}
+
 const toBase64Url = (value: string): string => {
   const bytes = new TextEncoder().encode(value)
   let binary = ''

@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
+  BAIDU_TONGJI_SCRIPT_BASE,
   initAnalytics,
   trackAnalyticsEvent,
-  UMAMI_SCRIPT_URL,
 } from './analytics'
 
 const makeDocument = (existing = false) => {
@@ -27,42 +27,40 @@ describe('analytics', () => {
     const { documentRef, querySelector } = makeDocument()
 
     expect(initAnalytics('', { documentRef })).toBe(false)
-    expect(initAnalytics('not-a-website-id', { documentRef })).toBe(false)
+    expect(initAnalytics('not a valid id', { documentRef })).toBe(false)
     expect(querySelector).not.toHaveBeenCalled()
   })
 
-  it('loads Umami without sending URL hashes, search terms or DNT visitors', () => {
-    const websiteId = '12345678-1234-4234-8234-123456789abc'
+  it('loads Baidu Tongji with the configured site id', () => {
+    const websiteId = 'abcdef1234567890abcdef1234567890'
     const { documentRef, script, appendChild } = makeDocument()
+    const windowRef = {} as Window
 
-    expect(initAnalytics(websiteId, { documentRef })).toBe(true)
-    expect(script.src).toBe(UMAMI_SCRIPT_URL)
+    expect(initAnalytics(websiteId, { documentRef, windowRef })).toBe(true)
+    expect(script.src).toBe(`${BAIDU_TONGJI_SCRIPT_BASE}${websiteId}`)
     expect(script.async).toBe(true)
-    expect(script.defer).toBe(true)
     expect(script.dataset).toMatchObject({
-      websiteId,
-      doNotTrack: 'true',
-      excludeHash: 'true',
-      excludeSearch: 'true',
       analytics: 'chat-yearbook',
     })
+    expect((windowRef as Window & { _hmt?: unknown[] })._hmt).toEqual([])
     expect(appendChild).toHaveBeenCalledWith(script)
   })
 
   it('does not inject the analytics script more than once', () => {
-    const websiteId = '12345678-1234-4234-8234-123456789abc'
+    const websiteId = 'abcdef1234567890abcdef1234567890'
     const { documentRef, appendChild } = makeDocument(true)
 
-    expect(initAnalytics(websiteId, { documentRef })).toBe(true)
+    expect(initAnalytics(websiteId, { documentRef, windowRef: {} as Window })).toBe(true)
     expect(appendChild).not.toHaveBeenCalled()
   })
 
-  it('tracks only an event name and stays a no-op when analytics is absent', () => {
-    const track = vi.fn()
-    const windowRef = { umami: { track } } as unknown as Window
+  it('queues only category and event name without report data', () => {
+    const windowRef = { _hmt: [] } as unknown as Window
 
     trackAnalyticsEvent('download_reader', windowRef)
-    expect(track).toHaveBeenCalledWith('download_reader')
+    expect((windowRef as Window & { _hmt: unknown[] })._hmt).toEqual([
+      ['_trackEvent', 'chat-yearbook', 'download_reader'],
+    ])
     expect(() => trackAnalyticsEvent('download_reader', {} as Window)).not.toThrow()
   })
 })

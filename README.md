@@ -2,7 +2,10 @@
 
 把本机微信里的这一年，变成可分享的年度报告和海报。
 
-网页本身不直接读取微信数据库。用户先运行一个 Windows 本地读取器，只读微信 4.x 官方数据库并在电脑上完成统计；随后把不含消息正文的 `native-report.json` 导入静态网页即可。
+> [!WARNING]
+> **非腾讯官方产品，与腾讯公司无关。** 本项目仅用于处理用户本机且用户有权访问的数据，不代表微信官方能力；使用前请自行确认所在地法律、微信软件许可协议和组织合规要求。
+
+网页本身不直接读取微信数据库。用户先运行一个 Windows 本地读取器，只读微信 4.x 本地数据库并在电脑上完成统计；随后把不含消息正文的 `native-report.json` 导入静态网页即可。
 
 ```text
 微信官方数据库 → 本地读取器 → 统计 JSON → 公网静态网页 → 年度报告 / 海报
@@ -148,21 +151,23 @@ Compress-Archive -Force `
 
 - 微信数据库只在访问者电脑上读取。
 - 网页没有报告上传接口、云同步或登录系统；聊天报告不会发送到任何服务器。
-- 配置 Umami 后，网站只发送页面访问路径和按钮事件名称，使用无 Cookie 统计并尊重浏览器 Do Not Track；URL 查询参数和 `#` 后的报告数据不会发送。
+- 配置百度统计后，网站发送页面路径、来源、设备信息和按钮事件名称；报告正文、昵称和关键词不会发送。分享链接 `#` 后的报告数据会在统计脚本加载前从地址栏移除。
 - 默认报告不含消息正文，但包含好友昵称和关键词；可使用 `--anonymize` 隐藏好友信息。
 - 分享链接把报告数据放在 URL fragment 中，不经过服务器；链接仍可能包含昵称和关键词，分享前请先确认或使用匿名报告。
 - 静态托管平台只能看到普通网页请求，不会收到数据库或统计报告。
 
 ## 访问统计
 
-项目支持可选的 Umami Cloud 统计。没有配置时不会加载第三方统计脚本，也不会发送访问数据。
+项目支持可选的百度统计，适合国内网络访问。没有配置时不会加载第三方统计脚本，也不会发送访问数据。
 
 在 GitHub 仓库的 `Settings → Secrets and variables → Actions → Variables` 新建：
 
 ```text
-Name:  VITE_UMAMI_WEBSITE_ID
-Value: Umami 网站 ID
+Name:  VITE_BAIDU_TONGJI_ID
+Value: 百度统计 hm.js 后面的站点 ID
 ```
+
+百度统计会使用 Cookie，因此网页隐私说明已经同步披露。统计代码会尊重浏览器 Do Not Track。
 
 重新运行 `Deploy Chat Yearbook` 工作流后生效。自动记录页面访问，并统计以下事件：
 
@@ -242,12 +247,13 @@ Value: Umami 网站 ID
 ## 验证
 
 ```bash
+npm run check:public
 npm test
 npx tsc --noEmit
 npm run build
 ```
 
-测试数据均为合成数据，不包含真实聊天内容。
+GitHub Actions 部署前会运行 `npm run check:public`，拦截真实报告、数据库、密钥、日志和异常压缩包进入仓库。测试数据均为合成数据，不包含真实聊天内容。
 
 ## 不逆向 WeFlow-Lite
 
@@ -260,3 +266,7 @@ npm run build
 - 不提供好友详情页、全文搜索或原始聊天浏览
 - 关键词提取结果仅供娱乐
 - 微信升级后可能需要适配密钥读取逻辑
+
+## 开源许可
+
+本项目自身代码采用根目录 [`LICENSE`](LICENSE) 中的 MIT License。读取器参考实现相关部分采用 [`native-reader/LICENSE`](native-reader/LICENSE) 中的第三方 MIT License，详见 [`native-reader/THIRD_PARTY_NOTICES.md`](native-reader/THIRD_PARTY_NOTICES.md)。

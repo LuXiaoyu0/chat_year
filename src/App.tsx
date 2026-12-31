@@ -552,7 +552,11 @@ const YearHighlights = ({ report }: { report: YearReport }) => {
   )
 }
 
-const App = () => {
+const App = ({
+  initialSharedReport = null,
+}: {
+  initialSharedReport?: string | null
+}) => {
   const [client] = useState<WorkerClient>(() =>
     createWorkerClient(
       new Worker(new URL('./report.worker.ts', import.meta.url), { type: 'module' }),
@@ -570,7 +574,8 @@ const App = () => {
   useEffect(() => () => client.dispose(), [client])
 
   useEffect(() => {
-    const encoded = new URLSearchParams(window.location.hash.replace(/^#/, '')).get('report')
+    const encoded = initialSharedReport
+      ?? new URLSearchParams(window.location.hash.replace(/^#/, '')).get('report')
     if (!encoded) return
     try {
       const shared = decodeReportFromUrl(encoded)
@@ -581,7 +586,7 @@ const App = () => {
     } catch {
       setError('分享链接无效或已损坏。')
     }
-  }, [])
+  }, [initialSharedReport])
 
   const account = overview?.accounts.find((item) => item.id === selectedAccountId)
 
@@ -744,6 +749,9 @@ const App = () => {
                 <ShieldIcon />
                 <span><strong>隐私优先</strong> 数据库只在本机读取，访问统计不含聊天内容</span>
               </div>
+              <p className="legal-disclaimer">
+                <strong>非腾讯官方项目</strong> · 与腾讯公司无关，仅用于处理你本机且有权访问的数据。
+              </p>
             </div>
 
             <div className="hero-visual" aria-hidden="true">
@@ -803,7 +811,8 @@ const App = () => {
             <p>
               本地读取器只读取本机微信数据库，临时解密文件在运行结束后删除；
               网页只接收统计结果，并在浏览器内存中生成报告。关闭页面后不会留下副本。
-              若启用访问统计，网站只使用无 Cookie 的 Umami 记录页面访问和按钮事件，不发送报告内容、昵称、关键词或链接中 # 后的数据。
+              若启用访问统计，网站使用百度统计记录页面访问和按钮事件，不发送报告内容、昵称或关键词；
+              分享链接 # 后的数据会在统计脚本加载前移除。百度统计可能使用 Cookie 记录来源与设备信息。
               默认报告含好友昵称和关键词，分享前可使用读取器的 --anonymize 选项隐藏好友信息。
             </p>
           </section>
@@ -910,7 +919,7 @@ const Header = ({ onReset, compact }: { onReset: () => void; compact: boolean })
 const SiteFooter = () => (
   <footer className="site-footer">
     <span>CHAT YEARBOOK / 2026</span>
-    <span>微信原生数据库 · 本地读取 · 可选无 Cookie 统计</span>
+    <span>非腾讯官方项目 · 本地读取 · 可选访问统计</span>
     <span>你的聊天，只属于你</span>
   </footer>
 )

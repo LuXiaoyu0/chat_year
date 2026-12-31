@@ -260,6 +260,18 @@ svg {
   color: var(--ink);
 }
 
+.legal-disclaimer {
+  max-width: 650px;
+  margin: 14px 0 0;
+  color: var(--muted);
+  font-size: 0.78rem;
+  line-height: 1.65;
+}
+
+.legal-disclaimer strong {
+  color: var(--ink);
+}
+
 .hero-visual {
   position: relative;
   min-height: 480px;

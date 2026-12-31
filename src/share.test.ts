@@ -1,6 +1,10 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { YearReport } from './report'
-import { decodeReportFromUrl, encodeReportForUrl } from './share'
+import {
+  consumeSharedReportParam,
+  decodeReportFromUrl,
+  encodeReportForUrl,
+} from './share'
 
 const report: YearReport = {
   year: 2025,
@@ -38,5 +42,27 @@ describe('share report links', () => {
 
   it('rejects malformed share payloads', () => {
     expect(() => decodeReportFromUrl('not-valid-base64')).toThrow()
+  })
+
+  it('takes report data out of the visible URL before analytics can load', () => {
+    const replaceState = vi.fn()
+
+    expect(
+      consumeSharedReportParam(
+        '#report=encoded-report%2Fvalue',
+        replaceState,
+        '/chat_year/?from=github',
+      ),
+    ).toBe('encoded-report/value')
+    expect(replaceState).toHaveBeenCalledWith('/chat_year/?from=github')
+  })
+
+  it('leaves ordinary fragments alone', () => {
+    const replaceState = vi.fn()
+
+    expect(
+      consumeSharedReportParam('#section', replaceState, '/chat_year/'),
+    ).toBeNull()
+    expect(replaceState).not.toHaveBeenCalled()
   })
 })

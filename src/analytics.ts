@@ -1,14 +1,10 @@
-export const UMAMI_SCRIPT_URL = 'https://cloud.umami.is/script.js'
+export const BAIDU_TONGJI_SCRIPT_BASE = 'https://hm.baidu.com/hm.js?'
 
-const UMAMI_WEBSITE_ID_PATTERN =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const BAIDU_TONGJI_ID_PATTERN = /^[a-z0-9]{10,64}$/i
 
-type UmamiTracker = {
-  track: (eventName: string) => void
-}
-
-type AnalyticsWindow = Window & {
-  umami?: UmamiTracker
+type BaiduAnalyticsWindow = Window & {
+  _hmt?: unknown[]
+  doNotTrack?: string | null
 }
 
 type AnalyticsOptions = {
@@ -16,26 +12,31 @@ type AnalyticsOptions = {
   windowRef?: Window
 }
 
+const isDoNotTrackEnabled = (windowRef: BaiduAnalyticsWindow): boolean => {
+  const navigatorRef = windowRef.navigator as Navigator & { doNotTrack?: string | null }
+  const value = navigatorRef?.doNotTrack ?? windowRef.doNotTrack
+  return value === '1' || value === 'yes'
+}
+
 export const initAnalytics = (
   websiteId: string | undefined,
   options: AnalyticsOptions = {},
 ): boolean => {
   const id = websiteId?.trim() ?? ''
-  if (!UMAMI_WEBSITE_ID_PATTERN.test(id)) return false
+  if (!BAIDU_TONGJI_ID_PATTERN.test(id)) return false
 
   const documentRef = options.documentRef ?? document
+  const windowRef = (options.windowRef ?? window) as BaiduAnalyticsWindow
+  if (isDoNotTrackEnabled(windowRef)) return false
+
+  if (!Array.isArray(windowRef._hmt)) windowRef._hmt = []
   if (documentRef.querySelector('script[data-analytics="chat-yearbook"]')) {
     return true
   }
 
   const script = documentRef.createElement('script')
-  script.src = UMAMI_SCRIPT_URL
+  script.src = `${BAIDU_TONGJI_SCRIPT_BASE}${encodeURIComponent(id)}`
   script.async = true
-  script.defer = true
-  script.dataset.websiteId = id
-  script.dataset.doNotTrack = 'true'
-  script.dataset.excludeHash = 'true'
-  script.dataset.excludeSearch = 'true'
   script.dataset.analytics = 'chat-yearbook'
   documentRef.head.appendChild(script)
   return true
@@ -46,8 +47,9 @@ export const trackAnalyticsEvent = (
   windowRef: Window = window,
 ): void => {
   try {
-    const tracker = (windowRef as AnalyticsWindow).umami
-    tracker?.track(eventName)
+    const tracker = windowRef as BaiduAnalyticsWindow
+    if (!Array.isArray(tracker._hmt)) return
+    tracker._hmt.push(['_trackEvent', 'chat-yearbook', eventName])
   } catch {
     // 统计服务不可用时不能影响报告生成和导出。
   }
