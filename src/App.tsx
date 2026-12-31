@@ -21,6 +21,7 @@ import { createWorkerClient, type WorkerClient } from './worker-client'
 import { buildPosterModel, downloadPoster } from './poster'
 import { decodeReportFromUrl, encodeReportForUrl } from './share'
 import { ReportDeck } from './ReportDeck'
+import { trackAnalyticsEvent } from './analytics'
 
 type Stage = 'idle' | 'parsing' | 'ready' | 'analyzing' | 'report'
 
@@ -120,7 +121,7 @@ const FileImporter = ({ busy, onFiles }: FileImporterProps) => {
       <h2>{busy ? '正在整理你的这一年…' : '把统计报告放在这里'}</h2>
       <p>
         选择本地读取器生成的 native-report.json。
-        数据只在当前浏览器里生成报告，不会上传。
+        报告文件只在当前浏览器里处理，不会上传。
       </p>
 
       <input
@@ -576,6 +577,7 @@ const App = () => {
       setReport(shared)
       setStage('report')
       setShareNotice(null)
+      trackAnalyticsEvent('shared_report_view')
     } catch {
       setError('分享链接无效或已损坏。')
     }
@@ -621,6 +623,7 @@ const App = () => {
       setSelectedAccountId(firstAccount.id)
       setSelectedYear(firstAccount.years[0] ?? null)
       setStage('ready')
+      trackAnalyticsEvent('report_import_success')
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : '文件处理失败，请重试。')
       setStage('idle')
@@ -635,6 +638,7 @@ const App = () => {
       const result = await client.requestReport(selectedAccountId, selectedYear)
       setReport(result)
       setStage('report')
+      trackAnalyticsEvent('report_generated')
       window.scrollTo({ top: 0, behavior: 'smooth' })
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : '报告生成失败，请重试。')
@@ -652,6 +656,7 @@ const App = () => {
       await navigator.clipboard.writeText(link)
       setError(null)
       setShareNotice('分享链接已复制。链接会包含报告里的昵称和关键词，请确认已经匿名化。')
+      trackAnalyticsEvent('share_report')
       window.setTimeout(() => setShareNotice(null), 4500)
     } catch {
       setError('分享链接复制失败，请检查浏览器剪贴板权限。')
@@ -695,6 +700,7 @@ const App = () => {
             await downloadPoster(
               buildPosterModel(report, account?.label ?? '微信账号'),
             )
+            trackAnalyticsEvent('download_poster')
           } catch (reason) {
             setError(reason instanceof Error ? reason.message : '海报生成失败，请重试。')
           } finally {
@@ -731,12 +737,12 @@ const App = () => {
               <span className="eyebrow">PRIVATE / LOCAL / YOURS</span>
               <h1>把这一年的聊天，<br /><em>翻成一页故事。</em></h1>
               <p className="hero-lede">
-                本地读取器只读微信 4.x 的官方数据库，生成一份不含正文的统计报告；
-                网页再把这份报告变成年度故事。不上传，不保存，聊天仍留在你的电脑里。
+                本地读取器只读微信 4.x 的本地数据库，生成一份不含正文的统计报告；
+                网页再把这份报告变成年度故事。报告不上传、不保存，聊天仍留在你的电脑里。
               </p>
               <div className="hero-trust">
                 <ShieldIcon />
-                <span><strong>隐私优先</strong> 数据库只在本机读取，统计报告不上传</span>
+                <span><strong>隐私优先</strong> 数据库只在本机读取，访问统计不含聊天内容</span>
               </div>
             </div>
 
@@ -769,6 +775,7 @@ const App = () => {
                 className="button button--primary reader-download"
                 href="./downloads/chat-yearbook-reader.zip"
                 download
+                onClick={() => trackAnalyticsEvent('download_reader')}
               >
                 <DownloadIcon />
                 下载 Windows 本地读取器
@@ -796,6 +803,7 @@ const App = () => {
             <p>
               本地读取器只读取本机微信数据库，临时解密文件在运行结束后删除；
               网页只接收统计结果，并在浏览器内存中生成报告。关闭页面后不会留下副本。
+              若启用访问统计，网站只使用无 Cookie 的 Umami 记录页面访问和按钮事件，不发送报告内容、昵称、关键词或链接中 # 后的数据。
               默认报告含好友昵称和关键词，分享前可使用读取器的 --anonymize 选项隐藏好友信息。
             </p>
           </section>
@@ -894,7 +902,7 @@ const Header = ({ onReset, compact }: { onReset: () => void; compact: boolean })
     </button>
     <div className="header-note">
       <ShieldIcon />
-      <span>本地处理 · 不上传</span>
+      <span>聊天本地处理 · 不上传</span>
     </div>
   </header>
 )
@@ -902,7 +910,7 @@ const Header = ({ onReset, compact }: { onReset: () => void; compact: boolean })
 const SiteFooter = () => (
   <footer className="site-footer">
     <span>CHAT YEARBOOK / 2026</span>
-    <span>微信原生数据库 · 本地读取 · 报告导入</span>
+    <span>微信原生数据库 · 本地读取 · 可选无 Cookie 统计</span>
     <span>你的聊天，只属于你</span>
   </footer>
 )

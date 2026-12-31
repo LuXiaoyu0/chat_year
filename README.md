@@ -147,10 +147,31 @@ Compress-Archive -Force `
 ## 隐私边界
 
 - 微信数据库只在访问者电脑上读取。
-- 网页没有上传接口、云同步、登录系统或第三方统计脚本。
+- 网页没有报告上传接口、云同步或登录系统；聊天报告不会发送到任何服务器。
+- 配置 Umami 后，网站只发送页面访问路径和按钮事件名称，使用无 Cookie 统计并尊重浏览器 Do Not Track；URL 查询参数和 `#` 后的报告数据不会发送。
 - 默认报告不含消息正文，但包含好友昵称和关键词；可使用 `--anonymize` 隐藏好友信息。
 - 分享链接把报告数据放在 URL fragment 中，不经过服务器；链接仍可能包含昵称和关键词，分享前请先确认或使用匿名报告。
 - 静态托管平台只能看到普通网页请求，不会收到数据库或统计报告。
+
+## 访问统计
+
+项目支持可选的 Umami Cloud 统计。没有配置时不会加载第三方统计脚本，也不会发送访问数据。
+
+在 GitHub 仓库的 `Settings → Secrets and variables → Actions → Variables` 新建：
+
+```text
+Name:  VITE_UMAMI_WEBSITE_ID
+Value: Umami 网站 ID
+```
+
+重新运行 `Deploy Chat Yearbook` 工作流后生效。自动记录页面访问，并统计以下事件：
+
+- `download_reader`
+- `report_import_success`
+- `report_generated`
+- `download_poster`
+- `share_report`
+- `shared_report_view`
 
 ## Native report format
 
