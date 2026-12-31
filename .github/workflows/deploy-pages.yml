@@ -30,7 +30,7 @@ jobs:
       - run: npm test
       - run: npm run build
         env:
-          VITE_BAIDU_TONGJI_ID: ${{ vars.VITE_BAIDU_TONGJI_ID }}
+          VITE_BAIDU_TONGJI_ID: ${{ vars.VITE_BAIDU_TONGJI_ID || 'f3a9c61e57d3fa62d2405cb8570e6647' }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

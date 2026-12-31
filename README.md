@@ -158,9 +158,9 @@ Compress-Archive -Force `
 
 ## 访问统计
 
-项目支持可选的百度统计，适合国内网络访问。没有配置时不会加载第三方统计脚本，也不会发送访问数据。
+当前 GitHub Pages 已配置百度统计，适合国内网络访问。统计脚本只发送页面访问和按钮事件，不包含聊天报告、昵称或关键词。
 
-在 GitHub 仓库的 `Settings → Secrets and variables → Actions → Variables` 新建：
+如果你 fork 本项目并部署自己的网站，在 GitHub 仓库的 `Settings → Secrets and variables → Actions → Variables` 新建：
 
 ```text
 Name:  VITE_BAIDU_TONGJI_ID
